@@ -1,0 +1,94 @@
+import { create } from 'zustand'
+import { storageService } from '@/services/storage.service'
+import { createSeedData } from '@/services/seed.service'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings } from '@/types'
+
+type EntityKey = keyof Omit<AppData, 'settings'>
+type EntityMap = {
+  students: Student; teachers: Teacher; admins: Administrator; departments: Department; programs: Program; courses: Course;
+  enrollments: Enrollment; attendance: AttendanceRecord; examinations: Examination; grades: Grade; timetables: TimetableEntry;
+  classrooms: Classroom; fees: FeeStructure; payments: Payment; announcements: Announcement; notifications: AppNotification;
+}
+
+interface AppStore extends AppData {
+  initialized: boolean;
+  init: () => void;
+  persist: () => void;
+  add: <K extends keyof EntityMap>(key: K, item: EntityMap[K]) => void;
+  update: <K extends keyof EntityMap>(key: K, id: string, patch: Partial<EntityMap[K]>) => void;
+  remove: <K extends keyof EntityMap>(key: K, id: string) => void;
+  updateSettings: (patch: Partial<Settings>) => void;
+  resetDemo: () => void;
+  clearAll: () => void;
+  importData: (json: string) => void;
+  markAllNotificationsRead: () => void;
+  markNotificationRead: (id: string) => void;
+}
+
+const nowIso = () => new Date().toISOString()
+
+export const useAppStore = create<AppStore>((set, get) => ({
+  ...createSeedData(),
+  initialized: false,
+  init: () => {
+    const existing = storageService.load()
+    if (existing) {
+      const seeded = createSeedData()
+      const merged = { ...seeded, ...existing, settings: { ...seeded.settings, ...existing.settings, appearance: { ...seeded.settings.appearance, ...(existing.settings?.appearance||{}) } } }
+      set({ ...merged, initialized: true })
+      storageService.save(merged as AppData)
+    } else {
+      const seeded = createSeedData()
+      storageService.save(seeded)
+      set({ ...seeded, initialized: true })
+    }
+  },
+  persist: () => {
+    const s = get()
+    const data: AppData = {
+      students: s.students, teachers: s.teachers, admins: s.admins, departments: s.departments, programs: s.programs, courses: s.courses,
+      enrollments: s.enrollments, attendance: s.attendance, examinations: s.examinations, grades: s.grades, timetables: s.timetables,
+      classrooms: s.classrooms, fees: s.fees, payments: s.payments, announcements: s.announcements, notifications: s.notifications, settings: s.settings,
+    }
+    storageService.save(data)
+  },
+  add: (key, item) => {
+    set((s) => ({ ...s, [key]: [item, ...(s[key] as any[])] } as any))
+    get().persist()
+  },
+  update: (key, id, patch) => {
+    set((s) => ({ ...s, [key]: (s[key] as any[]).map((it: any) => it.id === id ? { ...it, ...patch, updatedAt: nowIso() } : it) } as any))
+    get().persist()
+  },
+  remove: (key, id) => {
+    set((s) => ({ ...s, [key]: (s[key] as any[]).filter((it: any) => it.id !== id) } as any))
+    get().persist()
+  },
+  updateSettings: (patch) => {
+    set((s) => ({ settings: { ...s.settings, ...patch } }))
+    get().persist()
+  },
+  resetDemo: () => {
+    const seeded = createSeedData()
+    storageService.save(seeded)
+    set({ ...seeded, initialized: true })
+  },
+  clearAll: () => {
+    const empty = createSeedData()
+    const cleared: AppData = { ...empty, students:[], teachers:[], admins:[], departments:[], programs:[], courses:[], enrollments:[], attendance:[], examinations:[], grades:[], timetables:[], classrooms:[], fees:[], payments:[], announcements:[], notifications:[] }
+    storageService.save(cleared)
+    set({ ...cleared, initialized: true })
+  },
+  importData: (json: string) => {
+    const data = storageService.import(json)
+    set({ ...data, initialized: true })
+  },
+  markAllNotificationsRead: () => {
+    set((s) => ({ notifications: s.notifications.map(n => ({ ...n, read: true })) }))
+    get().persist()
+  },
+  markNotificationRead: (id) => {
+    set((s) => ({ notifications: s.notifications.map(n => n.id === id ? { ...n, read: true } : n) }))
+    get().persist()
+  },
+}))

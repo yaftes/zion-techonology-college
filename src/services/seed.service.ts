@@ -1,0 +1,275 @@
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings } from '@/types'
+
+const id = (p: string, n: number) => `${p}-${String(n).padStart(4,'0')}`
+const now = '2026-09-01T08:00:00.000Z'
+const ts = (d: string) => new Date(d).toISOString()
+
+const firstM = ['Abel','Bereket','Dawit','Eyob','Fitsum','Getachew','Henok','Isayas','Kaleb','Lulseged','Mikiyas','Nahom','Robel','Samuel','Tewodros','Yared','Yonatan','Zelalem']
+const firstF = ['Aster','Bethlehem','Dagmawit','Eden','Frehiwot','Genet','Hanna','Hirut','Kidist','Liya','Mahlet','Mekdes','Rahel','Ruth','Sara','Selam','Sosina','Tsion']
+const middle = ['Abebe','Alemu','Bekele','Demissie','Fekadu','Gebre','Haile','Kebede','Lemma','Mamo','Mengistu','Tadesse','Tesfaye','Wolde','Worku']
+const last = ['Abate','Admassu','Assefa','Ayalew','Belay','Berhanu','Desta','Endale','Gebremariam','Getahun','Girma','Hailu','Kassa','Mekonnen','Negash','Tulu']
+
+function pick<T>(arr: T[], i: number) { return arr[i % arr.length] }
+function phone(i: number) { return `+251 9${(10 + (i%80)).toString().padStart(2,'0')} ${(100 + (i*7)%900)} ${(1000 + (i*13)%9000)}` }
+
+export function createSeedData(): AppData {
+  const settings: Settings = {
+    collegeName: 'Zion Technology College',
+    logoText: 'ZTC',
+    address: 'Bole Sub-city, Woreda 03, Addis Ababa, Ethiopia',
+    email: 'info@ziontech.edu.et',
+    phone: '+251 11 667 4500',
+    website: 'www.ziontech.edu.et',
+    academicYear: '2026/2027',
+    semester: 'Semester I',
+    gradingScale: [
+      { grade: 'A+', min: 90, max: 100, points: 4.0 },
+      { grade: 'A', min: 85, max: 89, points: 4.0 },
+      { grade: 'A-', min: 80, max: 84, points: 3.75 },
+      { grade: 'B+', min: 75, max: 79, points: 3.5 },
+      { grade: 'B', min: 70, max: 74, points: 3.0 },
+      { grade: 'B-', min: 65, max: 69, points: 2.75 },
+      { grade: 'C+', min: 60, max: 64, points: 2.5 },
+      { grade: 'C', min: 50, max: 59, points: 2.0 },
+      { grade: 'D', min: 45, max: 49, points: 1.0 },
+      { grade: 'F', min: 0, max: 44, points: 0.0 },
+    ],
+    attendanceRules: { lateThresholdMinutes: 15, minimumAttendancePercent: 75 },
+    appearance: { theme: 'light', sidebarCollapsed: false },
+    currentRole: 'Super Administrator',
+  }
+
+  const departments: Department[] = [
+    { id: id('dep',1), code:'CS', name:'Computer Science', headTeacherId: id('tch',1), description:'Software development, algorithms, and computing systems.', status:'Active', createdAt:now, updatedAt:now },
+    { id: id('dep',2), code:'IT', name:'Information Technology', headTeacherId: id('tch',3), description:'Networking, infrastructure, and applied IT services.', status:'Active', createdAt:now, updatedAt:now },
+    { id: id('dep',3), code:'BA', name:'Business Administration', headTeacherId: id('tch',5), description:'Management, entrepreneurship, and business operations.', status:'Active', createdAt:now, updatedAt:now },
+    { id: id('dep',4), code:'ACC', name:'Accounting & Finance', headTeacherId: id('tch',7), description:'Accounting, auditing, and financial management.', status:'Active', createdAt:now, updatedAt:now },
+    { id: id('dep',5), code:'EE', name:'Electrical Engineering', headTeacherId: id('tch',9), description:'Electronics, power systems, and embedded technologies.', status:'Active', createdAt:now, updatedAt:now },
+  ]
+
+  const programs: Program[] = [
+    { id:id('prg',1), code:'BSC-CS', name:'BSc Computer Science', departmentId:id('dep',1), description:'Core computer science degree.', duration:'4 Years', level:'Degree', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',2), code:'BSC-SE', name:'BSc Software Engineering', departmentId:id('dep',1), description:'Professional software engineering program.', duration:'4 Years', level:'Degree', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',3), code:'BSC-IT', name:'BSc Information Technology', departmentId:id('dep',2), description:'Applied IT and infrastructure.', duration:'4 Years', level:'Degree', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',4), code:'DIP-NET', name:'Diploma in Networking', departmentId:id('dep',2), description:'Practical networking and systems administration.', duration:'2 Years', level:'Diploma', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',5), code:'BBA', name:'BBA Business Administration', departmentId:id('dep',3), description:'Business leadership and management.', duration:'4 Years', level:'Degree', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',6), code:'DIP-MKT', name:'Diploma in Marketing', departmentId:id('dep',3), description:'Marketing and sales practice.', duration:'2 Years', level:'Diploma', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',7), code:'BA-ACC', name:'BA Accounting & Finance', departmentId:id('dep',4), description:'Accounting and financial reporting.', duration:'4 Years', level:'Degree', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',8), code:'DIP-ACC', name:'Diploma in Accounting', departmentId:id('dep',4), description:'Practical accounting skills.', duration:'2 Years', level:'Diploma', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',9), code:'BSC-EE', name:'BSc Electrical Engineering', departmentId:id('dep',5), description:'Electrical and electronic systems.', duration:'4 Years', level:'Degree', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('prg',10), code:'DIP-ELEC', name:'Diploma in Electronics', departmentId:id('dep',5), description:'Electronics maintenance and design.', duration:'2 Years', level:'Diploma', status:'Active', createdAt:now, updatedAt:now },
+  ]
+
+  const teacherData: Array<[string,string,string,string,string,string,string,string]> = [
+    ['M','Solomon','Bekele','Haile','CS','Software Engineering','MSc Computer Science','2018-09-01'],
+    ['F','Hanna','Tadesse','Mekonnen','CS','Data Structures','PhD Computer Science','2019-02-15'],
+    ['M','Yohannes','Kebede','Desta','IT','Network Administration','MSc Information Systems','2017-08-20'],
+    ['F','Meron','Alemu','Girma','IT','Cybersecurity','MSc Cybersecurity','2020-01-10'],
+    ['M','Daniel','Worku','Assefa','BA','Business Management','MBA','2016-09-05'],
+    ['F','Selamawit','Lemma','Belay','BA','Marketing','MBA Marketing','2021-03-01'],
+    ['M','Tesfaye','Mamo','Kassa','ACC','Financial Accounting','MSc Accounting','2015-10-12'],
+    ['F','Rahel','Demissie','Endale','ACC','Auditing','MSc Finance','2019-07-01'],
+    ['M','Biruk','Fekadu','Tulu','EE','Power Systems','MSc Electrical Engineering','2018-01-15'],
+    ['F','Lidya','Haile','Negash','EE','Embedded Systems','MSc Electronics','2020-09-01'],
+    ['M','Samuel','Getachew','Wolde','CS','Web Technologies','MSc Software Engineering','2022-02-01'],
+    ['F','Eyerusalem','Abebe','Ayalew','BA','Entrepreneurship','MBA','2023-01-09'],
+  ]
+  const depByCode: Record<string,string> = { CS:id('dep',1), IT:id('dep',2), BA:id('dep',3), ACC:id('dep',4), EE:id('dep',5) }
+  const teachers: Teacher[] = teacherData.map((t, i) => ({
+    id: id('tch', i+1), teacherId: `ZTC-T-${String(1001+i)}`, firstName:t[1], middleName:t[2], lastName:t[3], gender: t[0]==='M'?'Male':'Female',
+    dateOfBirth: `198${i%8}-0${(i%9)+1}-15`, email: `${t[1].toLowerCase()}.${t[3].toLowerCase()}@ziontech.edu.et`, phone: phone(i+20),
+    address: ['Bole, Addis Ababa','Kazanchis, Addis Ababa','CMC, Addis Ababa','Piassa, Addis Ababa','Megenagna, Addis Ababa'][i%5],
+    departmentId: depByCode[t[4]], specialization:t[5], qualification:t[6], employmentDate:t[7],
+    status: i === 10 ? 'On Leave' : 'Active', createdAt: now, updatedAt: now,
+  }))
+
+  const admins: Administrator[] = [
+    { id:id('adm',1), adminId:'ZTC-A-1001', fullName:'Ato Girma Wolde Mariam', email:'girma.wolde@ziontech.edu.et', phone:phone(1), position:'College Director', role:'Super Administrator', departmentId:undefined, employmentDate:'2014-01-10', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('adm',2), adminId:'ZTC-A-1002', fullName:'W/ro Almaz Bekele Tessema', email:'almaz.bekele@ziontech.edu.et', phone:phone(2), position:'Academic Dean', role:'Academic Administrator', departmentId:id('dep',1), employmentDate:'2016-06-01', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('adm',3), adminId:'ZTC-A-1003', fullName:'Ato Mulugeta Assefa Demeke', email:'mulugeta.assefa@ziontech.edu.et', phone:phone(3), position:'Registrar Head', role:'Registrar', departmentId:undefined, employmentDate:'2017-09-15', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('adm',4), adminId:'ZTC-A-1004', fullName:'W/ro Tigist Hailu Kebede', email:'tigist.hailu@ziontech.edu.et', phone:phone(4), position:'Finance Manager', role:'Finance Administrator', departmentId:id('dep',4), employmentDate:'2018-03-20', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('adm',5), adminId:'ZTC-A-1005', fullName:'Ato Kirubel Tadesse Yilma', email:'kirubel.tadesse@ziontech.edu.et', phone:phone(5), position:'IT Department Head', role:'Department Head', departmentId:id('dep',2), employmentDate:'2019-11-01', status:'Active', createdAt:now, updatedAt:now },
+  ]
+
+  const students: Student[] = Array.from({length: 50}, (_, i) => {
+    const male = i % 2 === 0
+    const fn = male ? pick(firstM, i) : pick(firstF, i)
+    const mn = pick(middle, i + 2)
+    const ln = pick(last, i + 3)
+    const deptIdx = i % 5
+    const progByDept = [[0,1],[2,3],[4,5],[6,7],[8,9]][deptIdx]
+    const prog = programs[progByDept[i % 2]]
+    const year = ['Year 1','Year 2','Year 3','Year 4'][i % 4]
+    const sem = i % 2 === 0 ? 'Semester I' : 'Semester II'
+    const statuses: Student['status'][] = ['Active','Active','Active','Active','Pending','Completed','Withdrawn']
+    const status = statuses[i % statuses.length]
+    return {
+      id: id('stu', i+1), studentId: `ZTC-2026-${String(1001+i)}`, firstName: fn, middleName: mn, lastName: ln, gender: male?'Male':'Female',
+      dateOfBirth: `200${i%6}-0${(i%9)+1}-${10 + (i%18)}`, nationality:'Ethiopian', email: `${fn.toLowerCase()}.${ln.toLowerCase()}${i}@student.ziontech.edu.et`,
+      phone: phone(i+50), address: ['Addis Ababa, Bole','Addis Ababa, Yeka','Addis Ababa, Arada','Adama, Oromia','Hawassa, Sidama','Bahir Dar, Amhara','Mekelle, Tigray'][i%7],
+      departmentId: departments[deptIdx].id, programId: prog.id, academicYear: '2026/2027', semester: sem,
+      enrollmentDate: `2026-0${(i%8)+1}-${String(5 + (i%20)).padStart(2,'0')}`, status,
+      emergencyName: `${pick(firstM, i+5)} ${pick(last, i+1)}`, emergencyRelation: ['Father','Mother','Guardian','Sibling'][i%4], emergencyPhone: phone(i+200),
+      createdAt: now, updatedAt: now,
+    }
+  })
+
+  const courses: Course[] = [
+    { id:id('crs',1), code:'CS101', name:'Introduction to Programming', description:'Fundamentals of programming using Python.', departmentId:id('dep',1), programId:id('prg',1), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',1), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',2), code:'CS201', name:'Data Structures and Algorithms', description:'Core data structures and algorithm analysis.', departmentId:id('dep',1), programId:id('prg',1), creditHours:4, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',2), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',3), code:'SE301', name:'Software Engineering Principles', description:'Software lifecycle, design, and quality.', departmentId:id('dep',1), programId:id('prg',2), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',1), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',4), code:'SE302', name:'Web Application Development', description:'Modern full-stack web development.', departmentId:id('dep',1), programId:id('prg',2), creditHours:3, semester:'Semester II', academicYear:'2026/2027', teacherId:id('tch',11), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',5), code:'IT101', name:'Fundamentals of IT', description:'Introduction to information technology.', departmentId:id('dep',2), programId:id('prg',3), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',3), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',6), code:'IT202', name:'Computer Networks', description:'Networking concepts and protocols.', departmentId:id('dep',2), programId:id('prg',3), creditHours:4, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',3), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',7), code:'IT305', name:'Cybersecurity Fundamentals', description:'Security principles and practices.', departmentId:id('dep',2), programId:id('prg',3), creditHours:3, semester:'Semester II', academicYear:'2026/2027', teacherId:id('tch',4), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',8), code:'NET201', name:'Network Installation & Config', description:'Practical network setup and administration.', departmentId:id('dep',2), programId:id('prg',4), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',4), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',9), code:'BA101', name:'Principles of Management', description:'Foundations of business management.', departmentId:id('dep',3), programId:id('prg',5), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',5), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',10), code:'BA210', name:'Organizational Behavior', description:'Human behavior in organizations.', departmentId:id('dep',3), programId:id('prg',5), creditHours:3, semester:'Semester II', academicYear:'2026/2027', teacherId:id('tch',5), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',11), code:'MKT201', name:'Marketing Fundamentals', description:'Core marketing concepts and strategy.', departmentId:id('dep',3), programId:id('prg',6), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',6), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',12), code:'BA305', name:'Entrepreneurship', description:'Starting and managing new ventures.', departmentId:id('dep',3), programId:id('prg',5), creditHours:2, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',12), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',13), code:'ACC101', name:'Principles of Accounting', description:'Introduction to financial accounting.', departmentId:id('dep',4), programId:id('prg',7), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',7), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',14), code:'ACC201', name:'Cost Accounting', description:'Cost measurement and analysis.', departmentId:id('dep',4), programId:id('prg',7), creditHours:3, semester:'Semester II', academicYear:'2026/2027', teacherId:id('tch',7), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',15), code:'ACC305', name:'Auditing Principles', description:'Audit process and standards.', departmentId:id('dep',4), programId:id('prg',7), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',8), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',16), code:'ACC102', name:'Basic Bookkeeping', description:'Practical bookkeeping for diploma students.', departmentId:id('dep',4), programId:id('prg',8), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',8), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',17), code:'EE101', name:'Circuit Analysis', description:'Fundamentals of electrical circuits.', departmentId:id('dep',5), programId:id('prg',9), creditHours:4, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',9), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',18), code:'EE201', name:'Digital Electronics', description:'Digital logic and systems.', departmentId:id('dep',5), programId:id('prg',9), creditHours:3, semester:'Semester II', academicYear:'2026/2027', teacherId:id('tch',10), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',19), code:'EE305', name:'Embedded Systems', description:'Microcontrollers and embedded design.', departmentId:id('dep',5), programId:id('prg',9), creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',10), status:'Active', createdAt:now, updatedAt:now },
+    { id:id('crs',20), code:'ELEC201', name:'Electronics Workshop', description:'Hands-on electronics practice.', departmentId:id('dep',5), programId:id('prg',10), creditHours:2, semester:'Semester I', academicYear:'2026/2027', teacherId:id('tch',9), status:'Active', createdAt:now, updatedAt:now },
+  ]
+
+  const enrollments: Enrollment[] = []
+  let en = 1
+  for (const stu of students) {
+    const progCourses = courses.filter(c => c.programId === stu.programId)
+    const pickCount = Math.min(progCourses.length, stu.status === 'Completed' ? 2 : 3)
+    for (let k=0; k<pickCount; k++) {
+      const course = progCourses[k % progCourses.length]
+      enrollments.push({
+        id: id('enr', en++), studentId: stu.id, courseId: course.id, programId: stu.programId,
+        academicYear: '2026/2027', semester: course.semester, enrollmentDate: stu.enrollmentDate,
+        status: stu.status === 'Withdrawn' ? 'Withdrawn' : stu.status === 'Completed' ? 'Completed' : stu.status === 'Pending' ? 'Pending' : 'Active',
+        createdAt: now, updatedAt: now,
+      })
+    }
+  }
+  // ensure 80+ (already ~90-120)
+
+  // Attendance: generate for recent 10 class days for first 12 courses, 10 students per course
+  const attendance: AttendanceRecord[] = []
+  const classDays = ['2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24','2026-10-27','2026-10-28','2026-10-29','2026-10-30','2026-10-31']
+  let at = 1
+  for (const course of courses.slice(0, 12)) {
+    const enrolled = enrollments.filter(e => e.courseId === course.id && e.status !== 'Withdrawn').slice(0, 10)
+    for (const day of classDays) {
+      for (let i=0;i<enrolled.length;i++) {
+        const roll = (i + day.charCodeAt(9) + Number(course.id.slice(-1))) % 20
+        const status = roll < 14 ? 'Present' : roll < 16 ? 'Absent' : roll < 18 ? 'Late' : 'Excused'
+        attendance.push({ id: id('att', at++), date: day, courseId: course.id, departmentId: course.departmentId, studentId: enrolled[i].studentId, status, createdAt: now, updatedAt: now })
+      }
+    }
+  }
+
+  const examinations: Examination[] = []
+  const examTypes: Examination['type'][] = ['Quiz','Midterm','Final']
+  let ex = 1
+  for (const course of courses.slice(0, 10)) {
+    for (const type of examTypes) {
+      const d = type === 'Quiz' ? '2026-10-15' : type === 'Midterm' ? '2026-11-10' : '2027-01-20'
+      examinations.push({ id:id('exm',ex), name:`${course.code} ${type}`, courseId:course.id, type, date:d, maxMarks: type==='Quiz'?20:type==='Midterm'?40:100, academicYear:'2026/2027', semester:course.semester, status: type==='Final'?'Scheduled':'Completed', createdAt:now, updatedAt:now })
+      ex++
+    }
+  }
+
+  const grades: Grade[] = []
+  let gr = 1
+  for (const exam of examinations) {
+    if (exam.status !== 'Completed') continue
+    const enrolled = enrollments.filter(e => e.courseId === exam.courseId && e.status !== 'Withdrawn').slice(0, 6)
+    for (let i=0;i<enrolled.length;i++) {
+      const base = 45 + ((i * 9 + Number(exam.id.slice(-1)) * 7) % 50)
+      const marks = Math.min(exam.maxMarks, Math.round((base / 100) * exam.maxMarks))
+      grades.push({ id:id('grd', gr++), examId: exam.id, studentId: enrolled[i].studentId, courseId: exam.courseId, marks, createdAt:now, updatedAt:now })
+    }
+  }
+
+  const classrooms: Classroom[] = [
+    { id:id('room',1), roomId:'ZTC-R-101', name:'Room A-101', building:'Block A', floor:'Ground', capacity:40, type:'Lecture Hall', status:'Available', createdAt:now, updatedAt:now },
+    { id:id('room',2), roomId:'ZTC-R-102', name:'Room A-102', building:'Block A', floor:'Ground', capacity:35, type:'Lecture Hall', status:'Available', createdAt:now, updatedAt:now },
+    { id:id('room',3), roomId:'ZTC-R-201', name:'Room A-201', building:'Block A', floor:'1st', capacity:45, type:'Lecture Hall', status:'Available', createdAt:now, updatedAt:now },
+    { id:id('room',4), roomId:'ZTC-R-301', name:'Computer Lab 1', building:'Block B', floor:'1st', capacity:30, type:'Computer Lab', status:'Available', createdAt:now, updatedAt:now },
+    { id:id('room',5), roomId:'ZTC-R-302', name:'Computer Lab 2', building:'Block B', floor:'1st', capacity:30, type:'Computer Lab', status:'Maintenance', createdAt:now, updatedAt:now },
+    { id:id('room',6), roomId:'ZTC-R-401', name:'Networking Lab', building:'Block B', floor:'2nd', capacity:25, type:'Lab', status:'Available', createdAt:now, updatedAt:now },
+    { id:id('room',7), roomId:'ZTC-R-501', name:'Electronics Lab', building:'Block C', floor:'Ground', capacity:25, type:'Lab', status:'Available', createdAt:now, updatedAt:now },
+    { id:id('room',8), roomId:'ZTC-R-601', name:'Conference Hall', building:'Block A', floor:'2nd', capacity:80, type:'Hall', status:'Available', createdAt:now, updatedAt:now },
+  ]
+
+  const timetables: TimetableEntry[] = [
+    { id:id('tt',1), courseId:id('crs',1), teacherId:id('tch',1), classroomId:id('room',4), departmentId:id('dep',1), programId:id('prg',1), day:'Monday', startTime:'08:30', endTime:'10:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',2), courseId:id('crs',2), teacherId:id('tch',2), classroomId:id('room',1), departmentId:id('dep',1), programId:id('prg',1), day:'Monday', startTime:'10:30', endTime:'12:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',3), courseId:id('crs',3), teacherId:id('tch',1), classroomId:id('room',2), departmentId:id('dep',1), programId:id('prg',2), day:'Tuesday', startTime:'08:30', endTime:'10:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',4), courseId:id('crs',5), teacherId:id('tch',3), classroomId:id('room',3), departmentId:id('dep',2), programId:id('prg',3), day:'Monday', startTime:'08:30', endTime:'10:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',5), courseId:id('crs',6), teacherId:id('tch',3), classroomId:id('room',6), departmentId:id('dep',2), programId:id('prg',3), day:'Tuesday', startTime:'10:30', endTime:'12:30', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',6), courseId:id('crs',8), teacherId:id('tch',4), classroomId:id('room',6), departmentId:id('dep',2), programId:id('prg',4), day:'Wednesday', startTime:'08:30', endTime:'10:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',7), courseId:id('crs',9), teacherId:id('tch',5), classroomId:id('room',1), departmentId:id('dep',3), programId:id('prg',5), day:'Monday', startTime:'13:30', endTime:'15:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',8), courseId:id('crs',11), teacherId:id('tch',6), classroomId:id('room',2), departmentId:id('dep',3), programId:id('prg',6), day:'Tuesday', startTime:'13:30', endTime:'15:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',9), courseId:id('crs',12), teacherId:id('tch',12), classroomId:id('room',8), departmentId:id('dep',3), programId:id('prg',5), day:'Thursday', startTime:'10:30', endTime:'12:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',10), courseId:id('crs',13), teacherId:id('tch',7), classroomId:id('room',3), departmentId:id('dep',4), programId:id('prg',7), day:'Monday', startTime:'10:30', endTime:'12:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',11), courseId:id('crs',15), teacherId:id('tch',8), classroomId:id('room',2), departmentId:id('dep',4), programId:id('prg',7), day:'Wednesday', startTime:'13:30', endTime:'15:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',12), courseId:id('crs',16), teacherId:id('tch',8), classroomId:id('room',1), departmentId:id('dep',4), programId:id('prg',8), day:'Thursday', startTime:'08:30', endTime:'10:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',13), courseId:id('crs',17), teacherId:id('tch',9), classroomId:id('room',7), departmentId:id('dep',5), programId:id('prg',9), day:'Tuesday', startTime:'08:30', endTime:'10:30', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',14), courseId:id('crs',19), teacherId:id('tch',10), classroomId:id('room',7), departmentId:id('dep',5), programId:id('prg',9), day:'Wednesday', startTime:'10:30', endTime:'12:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',15), courseId:id('crs',20), teacherId:id('tch',9), classroomId:id('room',7), departmentId:id('dep',5), programId:id('prg',10), day:'Friday', startTime:'08:30', endTime:'10:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',16), courseId:id('crs',1), teacherId:id('tch',1), classroomId:id('room',4), departmentId:id('dep',1), programId:id('prg',1), day:'Wednesday', startTime:'08:30', endTime:'10:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',17), courseId:id('crs',2), teacherId:id('tch',2), classroomId:id('room',1), departmentId:id('dep',1), programId:id('prg',1), day:'Thursday', startTime:'13:30', endTime:'15:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',18), courseId:id('crs',6), teacherId:id('tch',3), classroomId:id('room',3), departmentId:id('dep',2), programId:id('prg',3), day:'Friday', startTime:'10:30', endTime:'12:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',19), courseId:id('crs',13), teacherId:id('tch',7), classroomId:id('room',2), departmentId:id('dep',4), programId:id('prg',7), day:'Thursday', startTime:'10:30', endTime:'12:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+    { id:id('tt',20), courseId:id('crs',9), teacherId:id('tch',5), classroomId:id('room',8), departmentId:id('dep',3), programId:id('prg',5), day:'Friday', startTime:'13:30', endTime:'15:00', academicYear:'2026/2027', semester:'Semester I', createdAt:now, updatedAt:now },
+  ]
+
+  const fees: FeeStructure[] = [
+    { id:id('fee',1), name:'Tuition Fee - Degree', amount:18500, academicYear:'2026/2027', semester:'Semester I', type:'Tuition', createdAt:now, updatedAt:now },
+    { id:id('fee',2), name:'Tuition Fee - Diploma', amount:12500, academicYear:'2026/2027', semester:'Semester I', type:'Tuition', createdAt:now, updatedAt:now },
+    { id:id('fee',3), name:'Registration Fee', amount:1500, academicYear:'2026/2027', semester:'Semester I', type:'Registration', createdAt:now, updatedAt:now },
+    { id:id('fee',4), name:'Laboratory Fee', amount:2000, academicYear:'2026/2027', semester:'Semester I', type:'Laboratory', createdAt:now, updatedAt:now },
+    { id:id('fee',5), name:'Library & ICT Fee', amount:800, academicYear:'2026/2027', semester:'Semester I', type:'Other', createdAt:now, updatedAt:now },
+  ]
+
+  const payments: Payment[] = []
+  const methods: Payment['method'][] = ['Cash','Bank Transfer','Mobile Money']
+  let p = 1
+  for (let i=0; i<40; i++) {
+    const stu = students[i % students.length]
+    const isDiploma = programs.find(pr => pr.id === stu.programId)?.level === 'Diploma'
+    const tuition = isDiploma ? 12500 : 18500
+    const type = i % 4 === 0 ? 'Registration Fee' : i % 4 === 1 ? 'Laboratory Fee' : 'Tuition Fee'
+    const amount = type === 'Tuition Fee' ? (i % 3 === 0 ? tuition : Math.round(tuition * 0.6)) : type === 'Registration Fee' ? 1500 : 2000
+    const status: Payment['status'] = type === 'Tuition Fee' && i % 3 !== 0 ? 'Partial' : i % 7 === 0 ? 'Pending' : 'Paid'
+    payments.push({
+      id:id('pay',p), paymentId:`ZTC-PAY-2026-${String(1000+p)}`, studentId: stu.id, feeType:type, amount, date:`2026-${String((i%6)+3).padStart(2,'0')}-${String((i%20)+5).padStart(2,'0')}`,
+      method: methods[i%3], reference:`TXN-${20260000 + p*17}`, status, semester:'Semester I', academicYear:'2026/2027', createdAt:now, updatedAt:now
+    })
+    p++
+  }
+
+  const announcements: Announcement[] = [
+    { id:id('ann',1), title:'Registration Open for 2026/2027 Semester I', description:'Registration for Semester I of the 2026/2027 academic year is now open. All students must complete registration by September 20, 2026.', category:'Academic', publishDate:'2026-09-01', audience:'Students', author:'Registrar Office', createdAt:now, updatedAt:now },
+    { id:id('ann',2), title:'Midterm Examination Schedule Published', description:'The midterm examination schedule for all departments has been published. Please check your department notice board and the timetable section.', category:'Examination', publishDate:'2026-10-25', audience:'Everyone', author:'Academic Dean', createdAt:now, updatedAt:now },
+    { id:id('ann',3), title:'Tuition Payment Deadline', description:'The deadline for Semester I tuition payment is October 30, 2026. Students with outstanding balances should contact the finance office.', category:'Financial', publishDate:'2026-10-10', audience:'Students', author:'Finance Office', createdAt:now, updatedAt:now },
+    { id:id('ann',4), title:'Faculty Development Workshop', description:'A workshop on modern teaching methodologies will be held on November 5, 2026 in the Conference Hall.', category:'Events', publishDate:'2026-10-28', audience:'Teachers', author:'HR Office', createdAt:now, updatedAt:now },
+    { id:id('ann',5), title:'Library System Maintenance', description:'The digital library system will undergo maintenance on Saturday, November 1, 2026 from 8:00 AM to 12:00 PM.', category:'General', publishDate:'2026-10-29', audience:'Everyone', author:'ICT Office', createdAt:now, updatedAt:now },
+    { id:id('ann',6), title:'Computer Science Department Seminar', description:'The CS department will host a seminar on AI in Ethiopia on November 12, 2026. All CS students are encouraged to attend.', category:'Academic', publishDate:'2026-10-30', audience:'Specific Department', departmentId:id('dep',1), author:'CS Department', createdAt:now, updatedAt:now },
+    { id:id('ann',7), title:'Final Exam Guidelines', description:'Final examinations will begin January 20, 2027. Students must carry their ID cards and exam admission slips.', category:'Examination', publishDate:'2026-12-15', audience:'Students', author:'Academic Dean', createdAt:now, updatedAt:now },
+    { id:id('ann',8), title:'New Computer Lab Equipment Installed', description:'Computer Lab 1 has been upgraded with 30 new workstations. The lab is now open for scheduled classes.', category:'General', publishDate:'2026-09-15', audience:'Everyone', author:'ICT Office', createdAt:now, updatedAt:now },
+    { id:id('ann',9), title:'Scholarship Application Window', description:'Merit-based scholarship applications are open until November 15, 2026. Apply through the registrar office.', category:'Financial', publishDate:'2026-10-05', audience:'Students', author:'Registrar Office', createdAt:now, updatedAt:now },
+    { id:id('ann',10), title:'College Annual Career Fair', description:'Zion Technology College Annual Career Fair will be held on December 10, 2026. Industry partners and employers will be present.', category:'Events', publishDate:'2026-11-20', audience:'Everyone', author:'College Director', createdAt:now, updatedAt:now },
+  ]
+
+  const notifications: AppNotification[] = [
+    { id:id('ntf',1), title:'New student registered', message:'Liya Tadesse Wolde has been registered in BSc Computer Science.', type:'info', read:false, link:'/students', createdAt:'2026-10-31T09:00:00.000Z', updatedAt:'2026-10-31T09:00:00.000Z' },
+    { id:id('ntf',2), title:'Payment received', message:'Payment ZTC-PAY-2026-1020 was recorded successfully.', type:'success', read:false, link:'/finance', createdAt:'2026-10-31T08:30:00.000Z', updatedAt:'2026-10-31T08:30:00.000Z' },
+    { id:id('ntf',3), title:'Low attendance alert', message:'CS201 attendance dropped below 80% this week.', type:'warning', read:false, link:'/attendance', createdAt:'2026-10-30T16:00:00.000Z', updatedAt:'2026-10-30T16:00:00.000Z' },
+    { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
+  ]
+
+  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, settings }
+}

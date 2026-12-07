@@ -1,0 +1,86 @@
+export type Status = 'Active' | 'Inactive'
+export type Gender = 'Male' | 'Female'
+export type EnrollmentStatus = 'Active' | 'Pending' | 'Completed' | 'Withdrawn'
+export type EmploymentStatus = 'Active' | 'On Leave' | 'Inactive'
+export type PaymentStatus = 'Paid' | 'Partial' | 'Pending'
+export type PaymentMethod = 'Cash' | 'Bank Transfer' | 'Mobile Money'
+export type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused'
+export type ExamType = 'Quiz' | 'Assignment' | 'Midterm' | 'Final' | 'Practical'
+export type AnnouncementCategory = 'General' | 'Academic' | 'Examination' | 'Financial' | 'Events'
+export type Audience = 'Everyone' | 'Students' | 'Teachers' | 'Administrators' | 'Specific Department'
+
+export interface BaseEntity { id: string; createdAt: string; updatedAt: string }
+
+export interface Student extends BaseEntity {
+  studentId: string; firstName: string; middleName: string; lastName: string; gender: Gender;
+  dateOfBirth: string; nationality: string; photo?: string; email: string; phone: string; address: string;
+  departmentId: string; programId: string; academicYear: string; semester: string; enrollmentDate: string; status: EnrollmentStatus;
+  emergencyName: string; emergencyRelation: string; emergencyPhone: string;
+}
+export interface Teacher extends BaseEntity {
+  teacherId: string; firstName: string; middleName: string; lastName: string; gender: Gender;
+  dateOfBirth: string; email: string; phone: string; address: string;
+  departmentId: string; specialization: string; qualification: string; employmentDate: string; status: EmploymentStatus; photo?: string;
+}
+export interface Administrator extends BaseEntity {
+  adminId: string; fullName: string; photo?: string; email: string; phone: string; position: string;
+  role: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
+  departmentId?: string; employmentDate: string; status: EmploymentStatus;
+}
+export interface Department extends BaseEntity {
+  code: string; name: string; headTeacherId?: string; description: string; status: Status;
+}
+export interface Program extends BaseEntity {
+  code: string; name: string; departmentId: string; description: string; duration: string; level: string; status: Status;
+}
+export interface Course extends BaseEntity {
+  code: string; name: string; description: string; departmentId: string; programId: string;
+  creditHours: number; semester: string; academicYear: string; teacherId?: string; status: Status;
+}
+export interface Enrollment extends BaseEntity {
+  studentId: string; courseId: string; programId: string; academicYear: string; semester: string; enrollmentDate: string; status: EnrollmentStatus;
+}
+export interface AttendanceRecord extends BaseEntity {
+  date: string; courseId: string; departmentId: string; studentId: string; status: AttendanceStatus; note?: string;
+}
+export interface Examination extends BaseEntity {
+  name: string; courseId: string; type: ExamType; date: string; maxMarks: number; academicYear: string; semester: string; status: 'Scheduled' | 'Completed' | 'Cancelled';
+}
+export interface Grade extends BaseEntity {
+  examId: string; studentId: string; courseId: string; marks: number; remarks?: string;
+}
+export interface TimetableEntry extends BaseEntity {
+  courseId: string; teacherId: string; classroomId: string; departmentId: string; programId: string;
+  day: 'Monday'|'Tuesday'|'Wednesday'|'Thursday'|'Friday'|'Saturday';
+  startTime: string; endTime: string; academicYear: string; semester: string;
+}
+export interface Classroom extends BaseEntity {
+  roomId: string; name: string; building: string; floor: string; capacity: number; type: string; status: 'Available' | 'Maintenance' | 'Occupied';
+}
+export interface FeeStructure extends BaseEntity {
+  name: string; programId?: string; amount: number; academicYear: string; semester: string; type: string;
+}
+export interface Payment extends BaseEntity {
+  paymentId: string; studentId: string; feeType: string; amount: number; date: string; method: PaymentMethod; reference: string; status: PaymentStatus; semester: string; academicYear: string;
+}
+export interface Announcement extends BaseEntity {
+  title: string; description: string; category: AnnouncementCategory; publishDate: string; audience: Audience; departmentId?: string; author: string;
+}
+export interface AppNotification extends BaseEntity {
+  title: string; message: string; type: 'info' | 'success' | 'warning'; read: boolean; link?: string;
+}
+export interface Settings {
+  collegeName: string; logoText: string; address: string; email: string; phone: string; website: string;
+  academicYear: string; semester: string;
+  gradingScale: { grade: string; min: number; max: number; points: number }[];
+  attendanceRules: { lateThresholdMinutes: number; minimumAttendancePercent: number };
+  appearance: { theme: 'light' | 'dark'; sidebarCollapsed: boolean };
+  currentRole: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
+}
+
+export interface AppData {
+  students: Student[]; teachers: Teacher[]; admins: Administrator[]; departments: Department[];
+  programs: Program[]; courses: Course[]; enrollments: Enrollment[]; attendance: AttendanceRecord[];
+  examinations: Examination[]; grades: Grade[]; timetables: TimetableEntry[]; classrooms: Classroom[];
+  fees: FeeStructure[]; payments: Payment[]; announcements: Announcement[]; notifications: AppNotification[]; settings: Settings;
+}
