@@ -35,7 +35,6 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const existing = storageService.load()
     if (existing) {
       const seeded = createSeedData()
-      // fill any keys that old localStorage data won't have
       if (!Array.isArray(existing.books)) existing.books = seeded.books
       if (!Array.isArray(existing.borrowRecords)) existing.borrowRecords = seeded.borrowRecords
       const merged = { ...seeded, ...existing, settings: { ...seeded.settings, ...existing.settings, appearance: { ...seeded.settings.appearance, ...(existing.settings?.appearance||{}) } } }

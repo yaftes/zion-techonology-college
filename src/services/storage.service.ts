@@ -30,7 +30,6 @@ export const storageService = {
       if (!(k in parsed)) throw new Error(`Invalid backup: missing ${k}`)
     }
     if (!Array.isArray(parsed.students) || !parsed.settings?.collegeName) throw new Error('Invalid backup file structure')
-    // fill in newer keys that old backups won't have
     if (!Array.isArray(parsed.books)) parsed.books = []
     if (!Array.isArray(parsed.borrowRecords)) parsed.borrowRecords = []
     this.save(parsed)
