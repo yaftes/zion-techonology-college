@@ -11,6 +11,7 @@ const mobileItems = [
   { to: '/courses', label: 'Courses', icon: BookOpen }, { to: '/enrollments', label: 'Enrollments', icon: ClipboardCheck }, { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/exams', label: 'Exams & Grades', icon: FileSpreadsheet }, { to: '/timetable', label: 'Timetable', icon: CalendarDays }, { to: '/classrooms', label: 'Classrooms', icon: DoorOpen },
   { to: '/finance', label: 'Finance', icon: Wallet }, { to: '/reports', label: 'Reports', icon: BarChart3 }, { to: '/announcements', label: 'Announcements', icon: Megaphone }, { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/library', label: 'Library', icon: LibraryBig },
 ]
 
 export function AppLayout() {

@@ -18,6 +18,7 @@ import { ReportsPage } from '@/features/reports/ReportsPage'
 import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { ClassroomsPage } from '@/features/classrooms/ClassroomsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { LibraryPage } from '@/features/library/LibraryPage'
 
 export const router = createBrowserRouter([
   {
@@ -43,6 +44,6 @@ export const router = createBrowserRouter([
       { path: 'classrooms', element: <ClassroomsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
-    ],
+      { path: 'library', element: <LibraryPage /> }    ,]
   },
 ])

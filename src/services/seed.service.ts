@@ -1,4 +1,4 @@
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord } from '@/types'
 
 const id = (p: string, n: number) => `${p}-${String(n).padStart(4,'0')}`
 const now = '2026-09-01T08:00:00.000Z'
@@ -264,6 +264,23 @@ export function createSeedData(): AppData {
     { id:id('ann',10), title:'College Annual Career Fair', description:'Zion Technology College Annual Career Fair will be held on December 10, 2026. Industry partners and employers will be present.', category:'Events', publishDate:'2026-11-20', audience:'Everyone', author:'College Director', createdAt:now, updatedAt:now },
   ]
 
+  const books: Book[] = [
+    { id:id('bk',1), bookId:'ZTC-BK-1001', title:'Introduction to Algorithms', author:'Thomas H. Cormen', publisher:'MIT Press', isbn:'9780262033848', category:'Programming', totalCopies:5, availableCopies:4, status:'Available', createdAt:now, updatedAt:now },
+    { id:id('bk',2), bookId:'ZTC-BK-1002', title:'Clean Code', author:'Robert C. Martin', publisher:'Prentice Hall', isbn:'9780132350884', category:'Programming', totalCopies:3, availableCopies:2, status:'Available', createdAt:now, updatedAt:now },
+    { id:id('bk',3), bookId:'ZTC-BK-1003', title:'Computer Networking: A Top-Down Approach', author:'James F. Kurose', publisher:'Pearson', isbn:'9780133594140', category:'Networking', totalCopies:4, availableCopies:3, status:'Available', createdAt:now, updatedAt:now },
+    { id:id('bk',4), bookId:'ZTC-BK-1004', title:'Digital Design and Computer Architecture', author:'David Money Harris', publisher:'Morgan Kaufmann', isbn:'9780128000564', category:'Engineering', totalCopies:2, availableCopies:2, status:'Available', createdAt:now, updatedAt:now },
+    { id:id('bk',5), bookId:'ZTC-BK-1005', title:'Principles of Marketing', author:'Philip Kotler', publisher:'Pearson', isbn:'9780134494993', category:'Business', totalCopies:6, availableCopies:5, status:'Available', createdAt:now, updatedAt:now },
+    { id:id('bk',6), bookId:'ZTC-BK-1006', title:'Financial Accounting', author:'Jerry J. Weygandt', publisher:'Wiley', isbn:'9781119305798', category:'Accounting', totalCopies:4, availableCopies:4, status:'Available', createdAt:now, updatedAt:now },
+    { id:id('bk',7), bookId:'ZTC-BK-1007', title:'Database System Concepts', author:'Abraham Silberschatz', publisher:'McGraw-Hill', isbn:'9780078022159', category:'Programming', totalCopies:3, availableCopies:3, status:'Available', createdAt:now, updatedAt:now },
+    { id:id('bk',8), bookId:'ZTC-BK-1008', title:'Entrepreneurship: Successfully Launching New Ventures', author:'Bruce R. Barringer', publisher:'Pearson', isbn:'9780134729534', category:'Business', totalCopies:3, availableCopies:3, status:'Available', createdAt:now, updatedAt:now },
+  ]
+
+  const borrowRecords: BorrowRecord[] = [
+    { id:id('brw',1), borrowId:'ZTC-BRW-1001', bookId:id('bk',1), studentId:id('stu',1), borrowDate:'2026-10-01', dueDate:'2026-10-15', returnDate:'2026-10-14', status:'Returned', fine:0, createdAt:now, updatedAt:now },
+    { id:id('brw',2), borrowId:'ZTC-BRW-1002', bookId:id('bk',2), studentId:id('stu',2), borrowDate:'2026-10-05', dueDate:'2026-10-19', status:'Overdue', fine:60, createdAt:now, updatedAt:now },
+    { id:id('brw',3), borrowId:'ZTC-BRW-1003', bookId:id('bk',3), studentId:id('stu',3), borrowDate:'2026-10-10', dueDate:'2026-10-31', status:'Borrowed', fine:0, createdAt:now, updatedAt:now },
+    { id:id('brw',4), borrowId:'ZTC-BRW-1004', bookId:id('bk',5), studentId:id('stu',4), borrowDate:'2026-10-12', dueDate:'2026-10-26', status:'Overdue', fine:25, createdAt:now, updatedAt:now },
+  ]
   const notifications: AppNotification[] = [
     { id:id('ntf',1), title:'New student registered', message:'Liya Tadesse Wolde has been registered in BSc Computer Science.', type:'info', read:false, link:'/students', createdAt:'2026-10-31T09:00:00.000Z', updatedAt:'2026-10-31T09:00:00.000Z' },
     { id:id('ntf',2), title:'Payment received', message:'Payment ZTC-PAY-2026-1020 was recorded successfully.', type:'success', read:false, link:'/finance', createdAt:'2026-10-31T08:30:00.000Z', updatedAt:'2026-10-31T08:30:00.000Z' },
@@ -271,5 +288,5 @@ export function createSeedData(): AppData {
     { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
   ]
 
-  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, settings }
+  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, settings }
 }

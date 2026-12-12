@@ -22,6 +22,7 @@ const groups = [
     { to: '/attendance', label: 'Attendance', icon: CalendarCheck },
     { to: '/exams', label: 'Exams & Grades', icon: FileSpreadsheet },
     { to: '/timetable', label: 'Timetable', icon: CalendarDays },
+    { to: '/library', label: 'Library', icon: LibraryBig },
     { to: '/classrooms', label: 'Classrooms', icon: DoorOpen },
   ]},
   { label: 'Operations', items: [
