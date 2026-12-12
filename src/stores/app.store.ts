@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 import { storageService } from '@/services/storage.service'
 import { createSeedData } from '@/services/seed.service'
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, BorrowRecord, Book } from '@/types'
 
 type EntityKey = keyof Omit<AppData, 'settings'>
 type EntityMap = {
   students: Student; teachers: Teacher; admins: Administrator; departments: Department; programs: Program; courses: Course;
   enrollments: Enrollment; attendance: AttendanceRecord; examinations: Examination; grades: Grade; timetables: TimetableEntry;
   classrooms: Classroom; fees: FeeStructure; payments: Payment; announcements: Announcement; notifications: AppNotification;
+  books: Book; borrowRecords: BorrowRecord;
 }
 
 interface AppStore extends AppData {
@@ -49,6 +50,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       students: s.students, teachers: s.teachers, admins: s.admins, departments: s.departments, programs: s.programs, courses: s.courses,
       enrollments: s.enrollments, attendance: s.attendance, examinations: s.examinations, grades: s.grades, timetables: s.timetables,
       classrooms: s.classrooms, fees: s.fees, payments: s.payments, announcements: s.announcements, notifications: s.notifications, settings: s.settings,
+      books: s.books, borrowRecords: s.borrowRecords,
     }
     storageService.save(data)
   },
@@ -75,7 +77,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
   clearAll: () => {
     const empty = createSeedData()
-    const cleared: AppData = { ...empty, students:[], teachers:[], admins:[], departments:[], programs:[], courses:[], enrollments:[], attendance:[], examinations:[], grades:[], timetables:[], classrooms:[], fees:[], payments:[], announcements:[], notifications:[] }
+    const cleared: AppData = { ...empty, students:[], teachers:[], admins:[], departments:[], programs:[], courses:[], enrollments:[], attendance:[], examinations:[], grades:[], timetables:[], classrooms:[], fees:[], payments:[], announcements:[], notifications:[], books:[], borrowRecords:[], }
     storageService.save(cleared)
     set({ ...cleared, initialized: true })
   },
