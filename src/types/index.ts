@@ -77,8 +77,17 @@ export interface Settings {
   appearance: { theme: 'light' | 'dark'; sidebarCollapsed: boolean };
   currentRole: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
 }
+export interface Book extends BaseEntity {
+  bookId: string; title: string; author: string; publisher: string; isbn: string; category: string; totalCopies: number; availableCopies: number; status: 'Available' | 'Out of Stock'
+}
+
+export interface BorrowRecord extends BaseEntity {
+  borrowId: string; bookId: string; studentId: string;borrowDate: string; dueDate: string; returnDate?: string; status: 'Borrowed' | 'Returned' | 'Overdue'; fine: number
+}
+
 
 export interface AppData {
+  books: Book[]; borrowRecords: BorrowRecord[]
   students: Student[]; teachers: Teacher[]; admins: Administrator[]; departments: Department[];
   programs: Program[]; courses: Course[]; enrollments: Enrollment[]; attendance: AttendanceRecord[];
   examinations: Examination[]; grades: Grade[]; timetables: TimetableEntry[]; classrooms: Classroom[];
