@@ -60,6 +60,8 @@ export function LibraryPage() {
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [issueForm, setIssueForm] = useState<any>(emptyIssue)
   const [statusFilter, setStatusFilter] = useState('')
+  const [incidentTypeFilter, setIncidentTypeFilter] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
   const [incidentOpen, setIncidentOpen] = useState(false)
   const [incidentForm, setIncidentForm] = useState<any>(emptyIncident)
 
@@ -86,8 +88,11 @@ export function LibraryPage() {
   )
 
   const incidentRecords = useMemo(() =>
-    syncedRecords.filter(r => r.status === 'Lost' || r.status === 'Damaged'),
-    [syncedRecords]
+    syncedRecords.filter(r =>
+      (r.status === 'Lost' || r.status === 'Damaged') &&
+      (!incidentTypeFilter || r.status === incidentTypeFilter)
+    ),
+    [syncedRecords, incidentTypeFilter]
   )
 
   const activeRecords = useMemo(() =>
@@ -302,11 +307,11 @@ export function LibraryPage() {
 
       {tab === 'books' && (
         <DataTable
-          data={books}
+          data={books.filter(b => !categoryFilter || b.category === categoryFilter)}
           columns={bookColumns}
           searchPlaceholder="Search by title, author, ISBN..."
           searchKeys={['title', 'author', 'isbn', 'category', 'bookId']}
-          filters={[{ key: 'category', label: 'All Categories', value: '', onChange: () => {}, options: CATEGORIES.map(c => ({ label: c, value: c })) }]}
+          filters={[{ key: 'category', label: 'All Categories', value: categoryFilter, onChange: setCategoryFilter, options: CATEGORIES.map(c => ({ label: c, value: c })) }]}
         />
       )}
 
@@ -429,7 +434,7 @@ export function LibraryPage() {
             columns={incidentColumns}
             searchPlaceholder="Search by student or book..."
             searchKeys={['borrowId', 'status']}
-            filters={[{ key: 'type', label: 'All Types', value: '', onChange: () => {}, options: [{ label: 'Lost', value: 'Lost' }, { label: 'Damaged', value: 'Damaged' }] }]}
+            filters={[{ key: 'type', label: 'All Types', value: incidentTypeFilter, onChange: setIncidentTypeFilter, options: [{ label: 'Lost', value: 'Lost' }, { label: 'Damaged', value: 'Damaged' }] }]}
           />
         </div>
       )}
