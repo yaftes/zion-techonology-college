@@ -37,7 +37,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const seeded = createSeedData()
       if (!Array.isArray(existing.books)) existing.books = seeded.books
       if (!Array.isArray(existing.borrowRecords)) existing.borrowRecords = seeded.borrowRecords
-      const merged = { ...seeded, ...existing, settings: { ...seeded.settings, ...existing.settings, appearance: { ...seeded.settings.appearance, ...(existing.settings?.appearance||{}) } } }
+      const merged = { ...seeded, ...existing, settings: { ...seeded.settings, ...existing.settings, appearance: { ...seeded.settings.appearance, ...(existing.settings?.appearance || {}) }, libraryIncidentsSeen: existing.settings?.libraryIncidentsSeen ?? 0 } }
       set({ ...merged, initialized: true })
       storageService.save(merged as AppData)
     } else {
@@ -96,3 +96,4 @@ export const useAppStore = create<AppStore>((set, get) => ({
     get().persist()
   },
 }))
+

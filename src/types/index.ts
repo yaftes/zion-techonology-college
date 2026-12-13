@@ -76,6 +76,7 @@ export interface Settings {
   attendanceRules: { lateThresholdMinutes: number; minimumAttendancePercent: number };
   appearance: { theme: 'light' | 'dark'; sidebarCollapsed: boolean };
   currentRole: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
+  libraryIncidentsSeen: number;
 }
 export interface Book extends BaseEntity {
   bookId: string; title: string; author: string; publisher: string; isbn: string; category: string; totalCopies: number; availableCopies: number; status: 'Available' | 'Out of Stock'

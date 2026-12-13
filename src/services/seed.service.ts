@@ -37,6 +37,7 @@ export function createSeedData(): AppData {
     attendanceRules: { lateThresholdMinutes: 15, minimumAttendancePercent: 75 },
     appearance: { theme: 'light', sidebarCollapsed: false },
     currentRole: 'Super Administrator',
+    libraryIncidentsSeen: 0,
   }
 
   const departments: Department[] = [

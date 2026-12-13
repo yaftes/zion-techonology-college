@@ -51,7 +51,7 @@ function calcFine(dueDate: string, returnDate?: string): number {
 }
 
 export function LibraryPage() {
-  const { books, borrowRecords, students, add, update, remove } = useAppStore()
+  const { books, borrowRecords, students, settings, add, update, remove, updateSettings } = useAppStore()
 
   const [tab, setTab] = useState<'books' | 'issue' | 'records' | 'incidents' | 'reports'>('books')
   const [bookOpen, setBookOpen] = useState(false)
@@ -62,9 +62,6 @@ export function LibraryPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [incidentOpen, setIncidentOpen] = useState(false)
   const [incidentForm, setIncidentForm] = useState<any>(emptyIncident)
-  const [lastSeenCount, setLastSeenCount] = useState(() => {
-    return Number(localStorage.getItem('library_incidents_seen') || '0')
-  })
 
   const totalBooks = books.reduce((s, b) => s + b.totalCopies, 0)
   const totalAvailable = books.reduce((s, b) => s + b.availableCopies, 0)
@@ -288,17 +285,15 @@ export function LibraryPage() {
             onClick={() => {
               setTab(key)
               if (key === 'incidents') {
-                const count = totalLost + totalDamaged
-                localStorage.setItem('library_incidents_seen', String(count))
-                setLastSeenCount(count)
+                updateSettings({ libraryIncidentsSeen: totalLost + totalDamaged })
               }
             }}
             className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${tab === key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
           >
             {label}
-            {key === 'incidents' && (totalLost + totalDamaged) > lastSeenCount && (
+            {key === 'incidents' && (totalLost + totalDamaged) > (settings.libraryIncidentsSeen ?? 0) && (
               <span className="ml-2 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                {(totalLost + totalDamaged) - lastSeenCount}
+                {(totalLost + totalDamaged) - (settings.libraryIncidentsSeen ?? 0)}
               </span>
             )}
           </button>
