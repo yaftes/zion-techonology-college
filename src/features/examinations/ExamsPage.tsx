@@ -23,6 +23,10 @@ function letterGrade(pct: number, scale: {grade:string;min:number;max:number}[])
 
 export function ExamsPage() {
   const { examinations, courses, students, enrollments, grades, settings, add, update, remove } = useAppStore()
+  const session = settings.currentSession
+  const isStudent = session?.role === 'Student'
+  const isTeacher = session?.role === 'Teacher'
+  const isReadOnly = isStudent
   const [tab, setTab] = useState<'exams'|'grading'|'results'>('exams')
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Examination|null>(null)
@@ -31,7 +35,21 @@ export function ExamsPage() {
   const [gradeExamId, setGradeExamId] = useState(examinations[0]?.id || '')
   const [marks, setMarks] = useState<Record<string, string>>({})
 
-  const courseName = (id:string) => { const c=courses.find(x=>x.id===id); return c?`${c.code} - ${c.name}`:'—' }
+  const visibleExams = useMemo(() => {
+    if (isStudent && session) {
+      const myEnrolledCourseIds = enrollments
+        .filter(e => e.studentId === session.userId && e.status !== 'Withdrawn')
+        .map(e => e.courseId)
+      return examinations.filter(e => myEnrolledCourseIds.includes(e.courseId))
+    }
+    if (isTeacher && session) {
+      const myAssignedCourseIds = courses
+        .filter(c => c.teacherId === session.userId)
+        .map(c => c.id)
+      return examinations.filter(e => myAssignedCourseIds.includes(e.courseId))
+    }
+    return examinations
+  }, [examinations, enrollments, courses, session, isStudent, isTeacher])
   const openAdd = () => { setEditing(null); setForm({...emptyExam, courseId:courses[0]?.id||''}); setOpen(true) }
   const openEdit = (e:Examination) => { setEditing(e); setForm({...e}); setOpen(true) }
   const submit = (e:React.FormEvent) => {
@@ -88,17 +106,17 @@ export function ExamsPage() {
     { key:'date', header:'Date', render:(e:Examination)=>formatDate(e.date) },
     { key:'maxMarks', header:'Max Marks' },
     { key:'status', header:'Status', render:(e:Examination)=><Badge variant={statusVariant(e.status)}>{e.status}</Badge> },
-    { key:'actions', header:'Actions', render:(e:Examination)=><div className="flex gap-1"><button onClick={()=>openEdit(e)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button><button onClick={()=>setConfirmId(e.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button></div> },
+    { key:'actions', header:'Actions', render:(e:Examination)=><div className="flex gap-1">{!isReadOnly && <><button onClick={()=>openEdit(e)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button><button onClick={()=>setConfirmId(e.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button></>}</div> },
   ]
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Exams & Grades" description="Manage examinations, enter marks, and review academic results." breadcrumbs={[{label:'Home'},{label:'Exams & Grades'}]} action={tab==='exams' ? <Button onClick={openAdd}><Plus size={16}/>Create Exam</Button> : undefined} />
+      <PageHeader title="Exams & Grades" description="Manage examinations, enter marks, and review academic results." breadcrumbs={[{label:'Home'},{label:'Exams & Grades'}]} action={tab==='exams' && !isReadOnly ? <Button onClick={openAdd}><Plus size={16}/>Create Exam</Button> : undefined} />
       <div className="flex flex-wrap gap-2 border-b border-border pb-2">
-        {[['exams','Examinations'],['grading','Grade Entry'],['results','Results']].map(([k,l]) => <button key={k} onClick={()=>setTab(k as any)} className={`rounded-md px-3 py-2 text-sm font-medium ${tab===k?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{l}</button>)}
+        {[['exams','Examinations'],['grading','Grade Entry'],['results','Results']].filter(([k]) => !(isStudent && k === 'grading')).map(([k,l]) => <button key={k} onClick={()=>setTab(k as any)} className={`rounded-md px-3 py-2 text-sm font-medium ${tab===k?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{l}</button>)}
       </div>
 
-      {tab === 'exams' && <DataTable data={examinations} columns={columns} searchPlaceholder="Search exams..." searchKeys={['name','type','status']} />}
+      {tab === 'exams' && <DataTable data={visibleExams} columns={columns} searchPlaceholder="Search exams..." searchKeys={['name','type','status']} />}
 
       {tab === 'grading' && (
         <div className="grid gap-6 xl:grid-cols-[360px_1fr]">

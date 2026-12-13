@@ -16,7 +16,9 @@ const days = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'] as 
 const empty = { courseId:'', teacherId:'', classroomId:'', departmentId:'', programId:'', day:'Monday', startTime:'08:30', endTime:'10:00', academicYear:'2026/2027', semester:'Semester I' }
 
 export function TimetablePage() {
-  const { timetables, courses, teachers, classrooms, departments, programs, add, update, remove } = useAppStore()
+  const { timetables, courses, teachers, classrooms, departments, programs, enrollments, settings, add, update, remove } = useAppStore()
+  const session = settings.currentSession
+  const isReadOnly = session?.role === 'Student' || session?.role === 'Teacher'
   const [open, setOpen] = useState(false); const [editing, setEditing] = useState<TimetableEntry|null>(null); const [form, setForm] = useState<any>(empty); const [confirmId, setConfirmId] = useState<string|null>(null)
   const [view, setView] = useState<'week'|'teacher'|'classroom'>('week')
   const [filterTeacher, setFilterTeacher] = useState(''); const [filterRoom, setFilterRoom] = useState('')
@@ -42,13 +44,25 @@ export function TimetablePage() {
     setOpen(false)
   }
 
-  const visible = useMemo(() => timetables.filter(t => (view!=='teacher' || !filterTeacher || t.teacherId===filterTeacher) && (view!=='classroom' || !filterRoom || t.classroomId===filterRoom)), [timetables, view, filterTeacher, filterRoom])
+  const visible = useMemo(() => {
+    let entries = timetables.filter(t => (view!=='teacher' || !filterTeacher || t.teacherId===filterTeacher) && (view!=='classroom' || !filterRoom || t.classroomId===filterRoom))
+    if (session?.role === 'Student') {
+      const myEnrolledCourseIds = enrollments
+        .filter(e => e.studentId === session.userId && e.status !== 'Withdrawn')
+        .map(e => e.courseId)
+      entries = entries.filter(t => myEnrolledCourseIds.includes(t.courseId))
+    }
+    if (session?.role === 'Teacher') {
+      entries = entries.filter(t => t.teacherId === session.userId)
+    }
+    return entries
+  }, [timetables, view, filterTeacher, filterRoom, session, enrollments])
 
   const slots = ['08:30','10:30','13:30']
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Timetable" description="Manage weekly class schedules and room assignments." breadcrumbs={[{label:'Home'},{label:'Timetable'}]} action={<Button onClick={openAdd}><Plus size={16}/>Add Schedule</Button>} />
+      <PageHeader title="Timetable" description="Manage weekly class schedules and room assignments." breadcrumbs={[{label:'Home'},{label:'Timetable'}]} action={!isReadOnly ? <Button onClick={openAdd}><Plus size={16}/>Add Schedule</Button> : undefined} />
       <div className="flex flex-wrap items-center gap-2">
         {[['week','Weekly View'],['teacher','Teacher Schedule'],['classroom','Classroom Schedule']].map(([k,l])=><button key={k} onClick={()=>setView(k as any)} className={`rounded-md px-3 py-2 text-sm font-medium ${view===k?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{l}</button>)}
         {view==='teacher' && <select className="h-10 rounded-md border border-input bg-background px-3 text-sm ml-2" value={filterTeacher} onChange={e=>setFilterTeacher(e.target.value)}><option value="">All Teachers</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}</select>}
@@ -75,7 +89,7 @@ export function TimetablePage() {
                               <p className="font-medium text-foreground text-xs">{c?.code} {c?.name}</p>
                               <p className="text-[11px] text-muted-foreground mt-1">{t.startTime}-{t.endTime} · {rName(t.classroomId)}</p>
                               <p className="text-[11px] text-muted-foreground">{tName(t.teacherId)}</p>
-                              <div className="mt-2 flex gap-1"><button onClick={()=>openEdit(t)} className="p-1 rounded hover:bg-white/70 text-muted-foreground"><Pencil size={13}/></button><button onClick={()=>setConfirmId(t.id)} className="p-1 rounded hover:bg-white/70 text-muted-foreground"><Trash2 size={13}/></button></div>
+                              <div className="mt-2 flex gap-1">{!isReadOnly && <><button onClick={()=>openEdit(t)} className="p-1 rounded hover:bg-white/70 text-muted-foreground"><Pencil size={13}/></button><button onClick={()=>setConfirmId(t.id)} className="p-1 rounded hover:bg-white/70 text-muted-foreground"><Trash2 size={13}/></button></>}</div>
                             </div>
                           })}
                         </div>
@@ -93,7 +107,7 @@ export function TimetablePage() {
         <CardHeader><CardTitle>All Schedule Entries</CardTitle><CardDescription>List view for editing and review.</CardDescription></CardHeader>
         <CardContent>
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Day</th><th className="py-2 pr-4">Time</th><th className="py-2 pr-4">Course</th><th className="py-2 pr-4">Teacher</th><th className="py-2 pr-4">Classroom</th><th className="py-2">Actions</th></tr></thead><tbody>
-            {visible.map(t => <tr key={t.id} className="border-b border-border/60"><td className="py-3 pr-4">{t.day}</td><td className="py-3 pr-4">{t.startTime} - {t.endTime}</td><td className="py-3 pr-4">{cFull(t.courseId)}</td><td className="py-3 pr-4">{tName(t.teacherId)}</td><td className="py-3 pr-4">{rName(t.classroomId)}</td><td className="py-3"><div className="flex gap-1"><button onClick={()=>openEdit(t)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button><button onClick={()=>setConfirmId(t.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button></div></td></tr>)}
+            {visible.map(t => <tr key={t.id} className="border-b border-border/60"><td className="py-3 pr-4">{t.day}</td><td className="py-3 pr-4">{t.startTime} - {t.endTime}</td><td className="py-3 pr-4">{cFull(t.courseId)}</td><td className="py-3 pr-4">{tName(t.teacherId)}</td><td className="py-3 pr-4">{rName(t.classroomId)}</td><td className="py-3">{!isReadOnly && <div className="flex gap-1"><button onClick={()=>openEdit(t)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button><button onClick={()=>setConfirmId(t.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button></div>}</td></tr>)}
             {visible.length===0 && <tr><td colSpan={6} className="py-8 text-center text-muted-foreground">No schedule entries.</td></tr>}
           </tbody></table></div>
         </CardContent>

@@ -33,19 +33,24 @@ const groups = [
 
 const roleAccess: Record<string, string[]> = {
   'Super Administrator': ['*'],
-  'Academic Administrator': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/settings'],
+  'Academic Administrator': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/settings'],
   'Registrar': ['/', '/reports', '/announcements', '/students', '/departments', '/programs', '/courses', '/enrollments', '/classrooms', '/settings'],
   'Finance Administrator': ['/', '/reports', '/announcements', '/students', '/finance', '/settings'],
-  'Department Head': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/settings'],
+  'Department Head': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/settings'],
+  'Teacher': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library'],
+  'Student': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library'],
+  'Parent': ['/', '/announcements'],
 }
 
 export function Sidebar() {
   const collapsed = useAppStore(s => s.settings.appearance.sidebarCollapsed)
   const updateSettings = useAppStore(s => s.updateSettings)
   const settings = useAppStore(s => s.settings)
-  const role = settings.currentRole
-  const allowed = roleAccess[role] || ['*']
+
+  const role = settings.currentSession?.role || settings.currentRole
+  const allowed = roleAccess[role] || []
   const canSee = (to: string) => allowed.includes('*') || allowed.includes(to)
+
   return (
     <aside className={cn('no-print hidden md:flex md:flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-all duration-200', collapsed ? 'w-[76px]' : 'w-[260px]')}>
       <div className="flex h-16 items-center gap-3 border-b border-sidebar-border px-4">
@@ -62,21 +67,22 @@ export function Sidebar() {
           const items = group.items.filter(item => canSee(item.to))
           if (items.length === 0) return null
           return (
-          <div key={group.label} className="mb-4">
-            {!collapsed && <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-muted/80">{group.label}</div>}
-            <div className="space-y-1">
-              {items.map(item => {
-                const Icon = item.icon
-                return (
-                  <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => cn('group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors', isActive ? 'bg-sidebar-accent text-white shadow-sm' : 'text-sidebar-muted hover:bg-sidebar-accent/70 hover:text-white')}>
-                    <Icon size={18} className="shrink-0" />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
-                  </NavLink>
-                )
-              })}
+            <div key={group.label} className="mb-4">
+              {!collapsed && <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-sidebar-muted/80">{group.label}</div>}
+              <div className="space-y-1">
+                {items.map(item => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => cn('group flex items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors', isActive ? 'bg-sidebar-accent text-white shadow-sm' : 'text-sidebar-muted hover:bg-sidebar-accent/70 hover:text-white')}>
+                      <Icon size={18} className="shrink-0" />
+                      {!collapsed && <span className="truncate">{item.label}</span>}
+                    </NavLink>
+                  )
+                })}
+              </div>
             </div>
-          </div>
-        )})}
+          )
+        })}
       </nav>
       <div className="border-t border-sidebar-border p-3">
         <button onClick={() => updateSettings({ appearance: { ...settings.appearance, sidebarCollapsed: !collapsed } })} className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm text-sidebar-muted hover:bg-sidebar-accent hover:text-white">
