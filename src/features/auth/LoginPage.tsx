@@ -9,7 +9,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import type { CurrentSession } from '@/types'
 
 export function LoginPage() {
-  const { admins, teachers, students, settings, login } = useAppStore()
+  const { admins, teachers, students,  settings, login } = useAppStore()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -34,7 +34,6 @@ export function LoginPage() {
       return
     }
 
-    // check admins
     const admin = admins.find(a => a.email.toLowerCase() === trimEmail && a.password === trimPassword)
     if (admin) {
       const session: CurrentSession = {

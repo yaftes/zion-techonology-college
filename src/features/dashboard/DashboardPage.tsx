@@ -3,7 +3,7 @@ import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp } from 'lucide-react'
+import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp, Bell, ClipboardList } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area, Legend } from 'recharts'
 import { formatCurrency, formatDate, percent } from '@/lib/utils'
 import { Badge, statusVariant } from '@/components/ui/badge'
@@ -11,10 +11,51 @@ import { Badge, statusVariant } from '@/components/ui/badge'
 const COLORS = ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#dc2626', '#0891b2']
 
 export function DashboardPage() {
-  const { students, teachers, courses, departments, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms } = useAppStore()
+  const { students, teachers, courses, departments, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, settings } = useAppStore()
 
-  const stats = useMemo(() => {
-    const activeStudents = students.filter(s => s.status === 'Active').length
+  const session = settings.currentSession
+  const isStudent = session?.role === 'Student'
+
+  const getDept = (id: string) => departments.find(d => d.id === id)?.name || '—'
+  const getCourse = (id: string) => courses.find(c => c.id === id)
+  const getStudentName = (id: string) => { const s = students.find(x => x.id === id); return s ? `${s.firstName} ${s.lastName}` : '—' }
+  const getTeacher = (id: string) => { const t = teachers.find(x => x.id === id); return t ? `${t.firstName} ${t.lastName}` : '—' }
+  const getRoom = (id: string) => classrooms.find(c => c.id === id)?.name || '—'
+
+  const studentData = useMemo(() => {
+    if (!isStudent || !session) return null
+    const myEnrollments = enrollments.filter(e => e.studentId === session.userId && e.status !== 'Withdrawn')
+    const myCourseIds = myEnrollments.map(e => e.courseId)
+    const myCourses = courses.filter(c => myCourseIds.includes(c.id))
+    const myAttendance = attendance.filter(a => a.studentId === session.userId)
+    const attTotal = myAttendance.length || 1
+    const attPresent = myAttendance.filter(a => a.status === 'Present' || a.status === 'Late').length
+    const attRate = percent(attPresent, attTotal)
+    const myPayments = payments.filter(p => p.studentId === session.userId)
+    const totalPaid = myPayments.filter(p => p.status === 'Paid' || p.status === 'Partial').reduce((s, p) => s + p.amount, 0)
+    const totalFees = 22800
+    const outstanding = Math.max(0, totalFees - totalPaid)
+    const myGrades = grades.filter(g => g.studentId === session.userId)
+    const myExamIds = examinations.filter(e => myCourseIds.includes(e.courseId)).map(e => e.id)
+    const myUpcomingExams = examinations.filter(e => myCourseIds.includes(e.courseId) && e.status === 'Scheduled').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
+    const today = new Date().toLocaleDateString('en-US', { weekday: 'long' }) as 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
+    const myTodayClasses = timetables.filter(t => myCourseIds.includes(t.courseId) && t.day === today).sort((a, b) => a.startTime.localeCompare(b.startTime))
+    const myResults = myGrades.map(g => {
+      const exam = examinations.find(e => e.id === g.examId)
+      const course = courses.find(c => c.id === g.courseId)
+      const pct = exam ? Math.round((g.marks / exam.maxMarks) * 100) : 0
+      return { examName: exam?.name || '—', courseName: course?.code || '—', marks: g.marks, max: exam?.maxMarks || 0, pct }
+    }).sort((a, b) => b.pct - a.pct).slice(0, 5)
+    const attendanceByDate = myAttendance.slice(-7).map(a => {
+      const c = courses.find(x => x.id === a.courseId)
+      return { date: a.date.slice(5), course: c?.code || '—', status: a.status }
+    })
+    const unreadNotifications = notifications.filter(n => !n.read).slice(0, 5)
+    return { myEnrollments, myCourses, myAttendance, attRate, attPresent, attTotal, myPayments, totalPaid, totalFees, outstanding, myGrades, myUpcomingExams, myTodayClasses, myResults, attendanceByDate, unreadNotifications }
+  }, [isStudent, session, enrollments, courses, attendance, payments, grades, examinations, timetables, notifications])
+
+  const adminStats = useMemo(() => {
+    if (isStudent) return null
     const today = '2026-10-31'
     const todayAtt = attendance.filter(a => a.date === today)
     const present = todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length
@@ -22,66 +63,304 @@ export function DashboardPage() {
     const totalCollected = payments.filter(p => p.status === 'Paid' || p.status === 'Partial').reduce((sum, p) => sum + p.amount, 0)
     const totalExpected = students.length * 22800
     const outstanding = Math.max(0, totalExpected - totalCollected)
-    return { activeStudents, teachers: teachers.length, courses: courses.length, departments: departments.length, attRate, outstanding }
-  }, [students, teachers, courses, departments, attendance, payments])
+    return { attRate, outstanding }
+  }, [isStudent, attendance, payments, students])
+
+  if (isStudent && studentData) {
+    const { myCourses, attRate, attTotal, attPresent, totalPaid, totalFees, outstanding, myUpcomingExams, myTodayClasses, myResults, unreadNotifications } = studentData
+    const student = students.find(s => s.id === session?.userId)
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={`Welcome, ${student?.firstName || 'Student'}`}
+          description={`${student?.studentId} · ${getDept(student?.departmentId || '')} · ${student?.academicYear}`}
+          breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]}
+        />
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Enrolled Courses" value={myCourses.length} icon={BookOpen} tone="blue" />
+          <StatCard title="Attendance Rate" value={`${attRate}%`} icon={CalendarCheck} tone={attRate >= 75 ? 'green' : 'rose'} />
+          <StatCard title="Outstanding Fees" value={formatCurrency(outstanding)} icon={Wallet} tone={outstanding > 0 ? 'rose' : 'green'} />
+          <StatCard title="Notifications" value={unreadNotifications.length} icon={Bell} tone="amber" />
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>My Enrolled Courses</CardTitle>
+              <CardDescription>Courses you are currently registered in.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {myCourses.length === 0 && <p className="text-sm text-muted-foreground">No enrolled courses.</p>}
+                {myCourses.map(c => {
+                  const teacher = teachers.find(t => t.id === c.teacherId)
+                  return (
+                    <div key={c.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{c.name}</p>
+                        <p className="text-xs text-muted-foreground">{c.code} · {teacher ? `${teacher.firstName} ${teacher.lastName}` : 'Unassigned'}</p>
+                      </div>
+                      <div className="text-right">
+                        <Badge variant="info">{c.semester}</Badge>
+                        <p className="mt-1 text-xs text-muted-foreground">{c.creditHours} credits</p>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Attendance Summary</CardTitle>
+              <CardDescription>Your attendance across all courses.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <p className="text-3xl font-bold text-foreground">{attRate}%</p>
+                  <p className="text-sm text-muted-foreground">{attPresent} of {attTotal} sessions attended</p>
+                </div>
+                <div className={`rounded-full px-3 py-1 text-sm font-medium ${attRate >= 75 ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+                  {attRate >= 75 ? 'Good Standing' : 'Below Minimum'}
+                </div>
+              </div>
+              <div className="h-3 overflow-hidden rounded-full bg-muted">
+                <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${attRate}%` }} />
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                {[
+                  ['Present/Late', attPresent, 'text-emerald-600'],
+                  ['Absent/Excused', attTotal - attPresent, 'text-red-600'],
+                ].map(([label, val, color]) => (
+                  <div key={label as string} className="rounded-lg bg-muted/40 p-3">
+                    <p className="text-muted-foreground text-xs">{label}</p>
+                    <p className={`text-xl font-semibold ${color}`}>{val}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Today's Classes</CardTitle>
+              <CardDescription>Your schedule for today.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {myTodayClasses.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No classes scheduled for today.</p>
+              ) : (
+                <div className="space-y-3">
+                  {myTodayClasses.map(t => {
+                    const c = getCourse(t.courseId)
+                    return (
+                      <div key={t.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                        <div>
+                          <p className="text-sm font-medium">{c?.name}</p>
+                          <p className="text-xs text-muted-foreground">{getTeacher(t.teacherId)} · {getRoom(t.classroomId)}</p>
+                        </div>
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">{t.startTime} - {t.endTime}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Upcoming Examinations</CardTitle>
+              <CardDescription>Scheduled exams for your enrolled courses.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {myUpcomingExams.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No upcoming exams.</p>
+              ) : (
+                <div className="space-y-3">
+                  {myUpcomingExams.map(e => {
+                    const c = getCourse(e.courseId)
+                    return (
+                      <div key={e.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                        <div>
+                          <p className="text-sm font-medium">{e.name}</p>
+                          <p className="text-xs text-muted-foreground">{c?.code} · Max {e.maxMarks} marks</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xs text-muted-foreground">{formatDate(e.date)}</p>
+                          <Badge variant="info">{e.type}</Badge>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>My Exam Results</CardTitle>
+              <CardDescription>Latest graded examination results.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {myResults.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No results recorded yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {myResults.map((r, i) => (
+                    <div key={i} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium">{r.examName}</p>
+                        <p className="text-xs text-muted-foreground">{r.courseName}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-semibold">{r.marks}/{r.max}</p>
+                        <Badge variant={r.pct >= 50 ? 'success' : 'danger'}>{r.pct}%</Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Payment History</CardTitle>
+              <CardDescription>Your fee payments and outstanding balance.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="mb-4 grid grid-cols-3 gap-3">
+                <div className="rounded-lg bg-muted/40 p-3">
+                  <p className="text-xs text-muted-foreground">Total Fees</p>
+                  <p className="text-sm font-semibold">{formatCurrency(totalFees)}</p>
+                </div>
+                <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/20 p-3">
+                  <p className="text-xs text-muted-foreground">Paid</p>
+                  <p className="text-sm font-semibold text-emerald-600">{formatCurrency(totalPaid)}</p>
+                </div>
+                <div className={`rounded-lg p-3 ${outstanding > 0 ? 'bg-red-50 dark:bg-red-950/20' : 'bg-emerald-50 dark:bg-emerald-950/20'}`}>
+                  <p className="text-xs text-muted-foreground">Balance</p>
+                  <p className={`text-sm font-semibold ${outstanding > 0 ? 'text-red-600' : 'text-emerald-600'}`}>{formatCurrency(outstanding)}</p>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {studentData.myPayments.slice(0, 4).map(p => (
+                  <div key={p.id} className="flex items-center justify-between border-b border-border/60 pb-2 last:border-0">
+                    <div>
+                      <p className="text-sm">{p.feeType}</p>
+                      <p className="text-xs text-muted-foreground">{formatDate(p.date)}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-sm font-medium">{formatCurrency(p.amount)}</p>
+                      <Badge variant={statusVariant(p.status)}>{p.status}</Badge>
+                    </div>
+                  </div>
+                ))}
+                {studentData.myPayments.length === 0 && <p className="text-sm text-muted-foreground text-center py-2">No payments recorded.</p>}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Notifications</CardTitle>
+              <CardDescription>Your recent unread notifications.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {unreadNotifications.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No unread notifications.</p>
+              ) : (
+                <div className="space-y-3">
+                  {unreadNotifications.map(n => (
+                    <div key={n.id} className="flex items-start gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <div className={`mt-0.5 h-2 w-2 rounded-full shrink-0 ${n.type === 'success' ? 'bg-emerald-500' : n.type === 'warning' ? 'bg-amber-500' : 'bg-blue-500'}`} />
+                      <div>
+                        <p className="text-sm font-medium">{n.title}</p>
+                        <p className="text-xs text-muted-foreground">{n.message}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Announcements</CardTitle>
+              <CardDescription>Latest communications from the college.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {announcements.slice(0, 4).map(a => (
+                  <div key={a.id} className="border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <Badge variant="info">{a.category}</Badge>
+                      <span className="text-xs text-muted-foreground">{formatDate(a.publishDate)}</span>
+                    </div>
+                    <p className="text-sm font-medium text-foreground">{a.title}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
 
   const enrollmentTrend = [
-    { month: 'May', students: 18 }, { month: 'Jun', students: 26 }, { month: 'Jul', students: 31 }, { month: 'Aug', students: 42 }, { month: 'Sep', students: 50 }, { month: 'Oct', students: 58 },
+    { month: 'May', students: 18 }, { month: 'Jun', students: 26 }, { month: 'Jul', students: 31 },
+    { month: 'Aug', students: 42 }, { month: 'Sep', students: 50 }, { month: 'Oct', students: 58 },
   ]
-
-  const deptDistribution = useMemo(() => departments.map(d => ({ name: d.code, value: students.filter(s => s.departmentId === d.id).length })), [departments, students])
-
+  const deptDistribution = departments.map(d => ({ name: d.code, value: students.filter(s => s.departmentId === d.id).length }))
   const attendanceOverview = useMemo(() => {
-    const days = ['2026-10-27','2026-10-28','2026-10-29','2026-10-30','2026-10-31']
+    const days = ['2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31']
     return days.map(d => {
       const rows = attendance.filter(a => a.date === d)
-      return { day: formatDate(d).slice(0,6), Present: rows.filter(r=>r.status==='Present').length, Absent: rows.filter(r=>r.status==='Absent').length, Late: rows.filter(r=>r.status==='Late').length }
+      return { day: formatDate(d).slice(0, 6), Present: rows.filter(r => r.status === 'Present').length, Absent: rows.filter(r => r.status === 'Absent').length, Late: rows.filter(r => r.status === 'Late').length }
     })
   }, [attendance])
-
-  const performanceByDept = useMemo(() => {
-    return departments.map(d => {
-      const deptCourseIds = courses.filter(c => c.departmentId === d.id).map(c => c.id)
-      const deptExamIds = examinations.filter(e => deptCourseIds.includes(e.courseId)).map(e => e.id)
-      const deptGrades = grades.filter(g => deptExamIds.includes(g.examId))
-      const avg = deptGrades.length ? Math.round(deptGrades.reduce((s,g) => {
-        const exam = examinations.find(e=>e.id===g.examId); return s + (exam ? (g.marks/exam.maxMarks)*100 : 0)
-      },0) / deptGrades.length) : 0
-      return { dept: d.code, average: avg }
-    })
-  }, [departments, courses, examinations, grades])
-
+  const performanceByDept = useMemo(() => departments.map(d => {
+    const deptCourseIds = courses.filter(c => c.departmentId === d.id).map(c => c.id)
+    const deptExamIds = examinations.filter(e => deptCourseIds.includes(e.courseId)).map(e => e.id)
+    const deptGrades = grades.filter(g => deptExamIds.includes(g.examId))
+    const avg = deptGrades.length ? Math.round(deptGrades.reduce((s, g) => { const exam = examinations.find(e => e.id === g.examId); return s + (exam ? (g.marks / exam.maxMarks) * 100 : 0) }, 0) / deptGrades.length) : 0
+    return { dept: d.code, average: avg }
+  }), [departments, courses, examinations, grades])
   const revenueOverview = [
-    { month: 'May', collected: 185000, outstanding: 95000 },
-    { month: 'Jun', collected: 240000, outstanding: 110000 },
-    { month: 'Jul', collected: 310000, outstanding: 130000 },
-    { month: 'Aug', collected: 420000, outstanding: 150000 },
-    { month: 'Sep', collected: 560000, outstanding: 210000 },
-    { month: 'Oct', collected: 640000, outstanding: 245000 },
+    { month: 'May', collected: 185000, outstanding: 95000 }, { month: 'Jun', collected: 240000, outstanding: 110000 },
+    { month: 'Jul', collected: 310000, outstanding: 130000 }, { month: 'Aug', collected: 420000, outstanding: 150000 },
+    { month: 'Sep', collected: 560000, outstanding: 210000 }, { month: 'Oct', collected: 640000, outstanding: 245000 },
   ]
-
-  const recentStudents = [...students].sort((a,b)=>b.enrollmentDate.localeCompare(a.enrollmentDate)).slice(0,5)
-  const recentPayments = [...payments].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5)
-  const upcomingExams = examinations.filter(e => e.status === 'Scheduled' || e.date >= '2026-10-31').sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5)
-  const todayClasses = timetables.filter(t => t.day === 'Friday').slice(0,5)
-
-  const getDept = (id: string) => departments.find(d=>d.id===id)?.name || '—'
-  const getCourse = (id: string) => courses.find(c=>c.id===id)
-  const getStudent = (id: string) => { const s = students.find(x=>x.id===id); return s ? `${s.firstName} ${s.lastName}` : '—' }
-  const getTeacher = (id: string) => { const t = teachers.find(x=>x.id===id); return t ? `${t.firstName} ${t.lastName}` : '—' }
-  const getRoom = (id: string) => classrooms.find(c=>c.id===id)?.name || '—'
+  const recentStudents = [...students].sort((a, b) => b.enrollmentDate.localeCompare(a.enrollmentDate)).slice(0, 5)
+  const recentPayments = [...payments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
+  const upcomingExams = examinations.filter(e => e.status === 'Scheduled').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
+  const todayClasses = timetables.filter(t => t.day === 'Friday').slice(0, 5)
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Executive Dashboard" description="Overview of Zion Technology College academic and operational performance." breadcrumbs={[{label:'Home'},{label:'Dashboard'}]} />
+      <PageHeader title="Executive Dashboard" description="Overview of Zion Technology College academic and operational performance." breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <StatCard title="Total Students" value={students.length} icon={GraduationCap} trend={12} tone="blue" />
         <StatCard title="Total Teachers" value={teachers.length} icon={Users} trend={4} tone="green" />
         <StatCard title="Total Courses" value={courses.length} icon={BookOpen} trend={8} tone="violet" />
-        <StatCard title="Active Departments" value={departments.filter(d=>d.status==='Active').length} icon={Building2} trend={0} trendLabel="no change" tone="amber" />
-        <StatCard title="Today's Attendance" value={`${stats.attRate}%`} icon={CalendarCheck} trend={2.5} tone="green" />
-        <StatCard title="Outstanding Payments" value={formatCurrency(stats.outstanding)} icon={Wallet} trend={-3.2} trendLabel="vs last month" tone="rose" />
+        <StatCard title="Active Departments" value={departments.filter(d => d.status === 'Active').length} icon={Building2} trend={0} trendLabel="no change" tone="amber" />
+        <StatCard title="Today's Attendance" value={`${adminStats?.attRate ?? 0}%`} icon={CalendarCheck} trend={2.5} tone="green" />
+        <StatCard title="Outstanding Payments" value={formatCurrency(adminStats?.outstanding ?? 0)} icon={Wallet} trend={-3.2} trendLabel="vs last month" tone="rose" />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -89,12 +368,12 @@ export function DashboardPage() {
           <CardHeader><CardTitle>Student Enrollment Trends</CardTitle><CardDescription>Monthly enrollment growth for the 2026/2027 intake period.</CardDescription></CardHeader>
           <CardContent className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={enrollmentTrend} margin={{left:0,right:10,top:10,bottom:0}}>
+              <LineChart data={enrollmentTrend} margin={{ left: 0, right: 10, top: 10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="month" tick={{fontSize:12}} />
-                <YAxis tick={{fontSize:12}} />
+                <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Line type="monotone" dataKey="students" stroke="#2563eb" strokeWidth={2.5} dot={{r:3}} />
+                <Line type="monotone" dataKey="students" stroke="#2563eb" strokeWidth={2.5} dot={{ r: 3 }} />
               </LineChart>
             </ResponsiveContainer>
           </CardContent>
@@ -122,13 +401,13 @@ export function DashboardPage() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={attendanceOverview}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="day" tick={{fontSize:12}} />
-                <YAxis tick={{fontSize:12}} />
+                <XAxis dataKey="day" tick={{ fontSize: 12 }} />
+                <YAxis tick={{ fontSize: 12 }} />
                 <Tooltip />
                 <Legend />
-                <Bar dataKey="Present" fill="#16a34a" radius={[4,4,0,0]} />
-                <Bar dataKey="Late" fill="#d97706" radius={[4,4,0,0]} />
-                <Bar dataKey="Absent" fill="#dc2626" radius={[4,4,0,0]} />
+                <Bar dataKey="Present" fill="#16a34a" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Late" fill="#d97706" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="Absent" fill="#dc2626" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -137,12 +416,12 @@ export function DashboardPage() {
           <CardHeader><CardTitle>Academic Performance by Department</CardTitle><CardDescription>Average score percentage from completed examinations.</CardDescription></CardHeader>
           <CardContent className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={performanceByDept} layout="vertical" margin={{left:10}}>
+              <BarChart data={performanceByDept} layout="vertical" margin={{ left: 10 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis type="number" domain={[0,100]} tick={{fontSize:12}} />
-                <YAxis type="category" dataKey="dept" tick={{fontSize:12}} width={50} />
-                <Tooltip formatter={(v)=>`${v}%`} />
-                <Bar dataKey="average" fill="#2563eb" radius={[0,4,4,0]} />
+                <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 12 }} />
+                <YAxis type="category" dataKey="dept" tick={{ fontSize: 12 }} width={50} />
+                <Tooltip formatter={(v) => `${v}%`} />
+                <Bar dataKey="average" fill="#2563eb" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -155,9 +434,9 @@ export function DashboardPage() {
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={revenueOverview}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="month" tick={{fontSize:12}} />
-              <YAxis tick={{fontSize:12}} />
-              <Tooltip formatter={(v)=>formatCurrency(Number(v))} />
+              <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+              <YAxis tick={{ fontSize: 12 }} />
+              <Tooltip formatter={(v) => formatCurrency(Number(v))} />
               <Legend />
               <Area type="monotone" dataKey="collected" stroke="#2563eb" fill="#2563eb" fillOpacity={0.12} />
               <Area type="monotone" dataKey="outstanding" stroke="#d97706" fill="#d97706" fillOpacity={0.10} />
@@ -193,7 +472,7 @@ export function DashboardPage() {
               {recentPayments.map(p => (
                 <div key={p.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
                   <div>
-                    <p className="text-sm font-medium text-foreground">{getStudent(p.studentId)}</p>
+                    <p className="text-sm font-medium text-foreground">{getStudentName(p.studentId)}</p>
                     <p className="text-xs text-muted-foreground">{p.paymentId} · {p.feeType}</p>
                   </div>
                   <div className="text-right">
@@ -233,7 +512,7 @@ export function DashboardPage() {
         <Card>
           <CardHeader><CardTitle>Recent Announcements</CardTitle><CardDescription>Latest college communications.</CardDescription></CardHeader>
           <CardContent className="space-y-3">
-            {announcements.slice(0,5).map(a => (
+            {announcements.slice(0, 5).map(a => (
               <div key={a.id} className="border-b border-border/60 pb-3 last:border-0 last:pb-0">
                 <div className="flex items-center gap-2 mb-1"><Badge variant="info">{a.category}</Badge><span className="text-xs text-muted-foreground">{formatDate(a.publishDate)}</span></div>
                 <p className="text-sm font-medium text-foreground">{a.title}</p>
@@ -248,15 +527,15 @@ export function DashboardPage() {
         <CardContent>
           {(() => {
             const total = attendance.length || 1
-            const present = attendance.filter(a=>a.status==='Present').length
-            const absent = attendance.filter(a=>a.status==='Absent').length
-            const late = attendance.filter(a=>a.status==='Late').length
-            const excused = attendance.filter(a=>a.status==='Excused').length
+            const present = attendance.filter(a => a.status === 'Present').length
+            const absent = attendance.filter(a => a.status === 'Absent').length
+            const late = attendance.filter(a => a.status === 'Late').length
+            const excused = attendance.filter(a => a.status === 'Excused').length
             const items = [
-              { label:'Present', value: present, color:'bg-emerald-500', pct: percent(present,total) },
-              { label:'Late', value: late, color:'bg-amber-500', pct: percent(late,total) },
-              { label:'Absent', value: absent, color:'bg-red-500', pct: percent(absent,total) },
-              { label:'Excused', value: excused, color:'bg-slate-400', pct: percent(excused,total) },
+              { label: 'Present', value: present, color: 'bg-emerald-500', pct: percent(present, total) },
+              { label: 'Late', value: late, color: 'bg-amber-500', pct: percent(late, total) },
+              { label: 'Absent', value: absent, color: 'bg-red-500', pct: percent(absent, total) },
+              { label: 'Excused', value: excused, color: 'bg-slate-400', pct: percent(excused, total) },
             ]
             return (
               <div className="space-y-4">

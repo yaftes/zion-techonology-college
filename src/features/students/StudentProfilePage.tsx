@@ -24,7 +24,6 @@ export function StudentProfilePage() {
 
   const gpa = useMemo(() => {
     if (!myGrades.length) return 0
-    // simple GPA: average percentage mapped to 4.0
     const avgPct = myGrades.reduce((s,g) => { const ex = examinations.find(e=>e.id===g.examId); return s + (ex ? (g.marks / ex.maxMarks) * 100 : 0) }, 0) / myGrades.length
     return Math.round((avgPct / 25) * 100) / 100
   }, [myGrades, examinations])
