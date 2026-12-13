@@ -280,6 +280,8 @@ export function createSeedData(): AppData {
     { id:id('brw',2), borrowId:'ZTC-BRW-1002', bookId:id('bk',2), studentId:id('stu',2), borrowDate:'2026-10-05', dueDate:'2026-10-19', status:'Overdue', fine:60, createdAt:now, updatedAt:now },
     { id:id('brw',3), borrowId:'ZTC-BRW-1003', bookId:id('bk',3), studentId:id('stu',3), borrowDate:'2026-10-10', dueDate:'2026-10-31', status:'Borrowed', fine:0, createdAt:now, updatedAt:now },
     { id:id('brw',4), borrowId:'ZTC-BRW-1004', bookId:id('bk',5), studentId:id('stu',4), borrowDate:'2026-10-12', dueDate:'2026-10-26', status:'Overdue', fine:25, createdAt:now, updatedAt:now },
+    { id:id('brw',5), borrowId:'ZTC-BRW-1005', bookId:id('bk',6), studentId:id('stu',5), borrowDate:'2026-09-20', dueDate:'2026-10-04', returnDate:'2026-10-20', status:'Damaged', fine:500, createdAt:now, updatedAt:now },
+    { id:id('brw',6), borrowId:'ZTC-BRW-1006', bookId:id('bk',7), studentId:id('stu',6), borrowDate:'2026-09-15', dueDate:'2026-09-29', returnDate:'2026-10-10', status:'Lost', fine:1000, createdAt:now, updatedAt:now },
   ]
   const notifications: AppNotification[] = [
     { id:id('ntf',1), title:'New student registered', message:'Liya Tadesse Wolde has been registered in BSc Computer Science.', type:'info', read:false, link:'/students', createdAt:'2026-10-31T09:00:00.000Z', updatedAt:'2026-10-31T09:00:00.000Z' },

@@ -82,7 +82,7 @@ export interface Book extends BaseEntity {
 }
 
 export interface BorrowRecord extends BaseEntity {
-  borrowId: string; bookId: string; studentId: string;borrowDate: string; dueDate: string; returnDate?: string; status: 'Borrowed' | 'Returned' | 'Overdue'; fine: number
+  borrowId: string; bookId: string; studentId: string; borrowDate: string; dueDate: string; returnDate?: string; status: 'Borrowed' | 'Returned' | 'Overdue' | 'Lost' | 'Damaged'; fine: number
 }
 
 
