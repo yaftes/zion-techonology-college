@@ -50,6 +50,7 @@ export function ExamsPage() {
     }
     return examinations
   }, [examinations, enrollments, courses, session, isStudent, isTeacher])
+  const courseName = (id:string) => { const c=courses.find(x=>x.id===id); return c?`${c.code} - ${c.name}`:'—' }
   const openAdd = () => { setEditing(null); setForm({...emptyExam, courseId:courses[0]?.id||''}); setOpen(true) }
   const openEdit = (e:Examination) => { setEditing(e); setForm({...e}); setOpen(true) }
   const submit = (e:React.FormEvent) => {
@@ -93,12 +94,18 @@ export function ExamsPage() {
   }
 
   const results = useMemo(() => {
-    return grades.map(g => {
-      const exam = examinations.find(e=>e.id===g.examId); const student = students.find(s=>s.id===g.studentId); const course = courses.find(c=>c.id===g.courseId)
+    let gradeList = grades
+    if (isStudent && session) {
+      gradeList = grades.filter(g => g.studentId === session.userId)
+    }
+    return gradeList.map(g => {
+      const exam = examinations.find(e=>e.id===g.examId)
+      const student = students.find(s=>s.id===g.studentId)
+      const course = courses.find(c=>c.id===g.courseId)
       const pct = exam ? Math.round((g.marks / exam.maxMarks) * 100) : 0
       return { id:g.id, student: student?`${student.firstName} ${student.lastName}`:'—', studentId: student?.studentId||'—', exam: exam?.name||'—', course: course?.code||'—', marks: g.marks, max: exam?.maxMarks||0, pct, letter: letterGrade(pct, settings.gradingScale) }
     }).sort((a,b)=>b.pct-a.pct)
-  }, [grades, examinations, students, courses, settings.gradingScale])
+  }, [grades, examinations, students, courses, settings.gradingScale, isStudent, session])
 
   const columns = [
     { key:'name', header:'Exam', render:(e:Examination)=><div><p className="font-medium">{e.name}</p><p className="text-xs text-muted-foreground">{courseName(e.courseId)}</p></div> },
@@ -137,10 +144,14 @@ export function ExamsPage() {
       )}
 
       {tab === 'results' && (
-        <Card><CardHeader><CardTitle>Grade Results</CardTitle><CardDescription>All recorded examination results.</CardDescription></CardHeader><CardContent>
-          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Student</th><th className="py-2 pr-4">Exam</th><th className="py-2 pr-4">Course</th><th className="py-2 pr-4">Marks</th><th className="py-2 pr-4">%</th><th className="py-2">Grade</th></tr></thead><tbody>
-            {results.map(r => <tr key={r.id} className="border-b border-border/60"><td className="py-3 pr-4"><div><p className="font-medium">{r.student}</p><p className="text-xs text-muted-foreground">{r.studentId}</p></div></td><td className="py-3 pr-4">{r.exam}</td><td className="py-3 pr-4">{r.course}</td><td className="py-3 pr-4">{r.marks}/{r.max}</td><td className="py-3 pr-4">{r.pct}%</td><td className="py-3"><Badge variant={r.pct>=50?'success':'danger'}>{r.letter}</Badge></td></tr>)}
-            {results.length===0 && <tr><td colSpan={6} className="py-10 text-center text-muted-foreground">No grade results yet.</td></tr>}
+        <Card><CardHeader><CardTitle>{isStudent ? 'My Results' : 'Grade Results'}</CardTitle><CardDescription>{isStudent ? 'Your personal examination results.' : 'All recorded examination results.'}</CardDescription></CardHeader><CardContent>
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-border text-left text-muted-foreground">
+            {!isStudent && <th className="py-2 pr-4">Student</th>}
+            <th className="py-2 pr-4">Exam</th><th className="py-2 pr-4">Course</th><th className="py-2 pr-4">Marks</th><th className="py-2 pr-4">%</th><th className="py-2">Grade</th></tr></thead><tbody>
+            {results.map(r => <tr key={r.id} className="border-b border-border/60">
+              {!isStudent && <td className="py-3 pr-4"><div><p className="font-medium">{r.student}</p><p className="text-xs text-muted-foreground">{r.studentId}</p></div></td>}
+              <td className="py-3 pr-4">{r.exam}</td><td className="py-3 pr-4">{r.course}</td><td className="py-3 pr-4">{r.marks}/{r.max}</td><td className="py-3 pr-4">{r.pct}%</td><td className="py-3"><Badge variant={r.pct>=50?'success':'danger'}>{r.letter}</Badge></td></tr>)}
+            {results.length===0 && <tr><td colSpan={isStudent ? 5 : 6} className="py-10 text-center text-muted-foreground">No grade results yet.</td></tr>}
           </tbody></table></div>
         </CardContent></Card>
       )}

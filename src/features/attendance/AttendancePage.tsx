@@ -13,7 +13,10 @@ import type { AttendanceStatus } from '@/types'
 import { Download } from 'lucide-react'
 
 export function AttendancePage() {
-  const { departments, courses, enrollments, students, attendance, add, update } = useAppStore()
+  const { departments, courses, enrollments, students, attendance, settings, add, update } = useAppStore()
+  const session = settings.currentSession
+  const isStudent = session?.role === 'Student'
+  const isTeacher = session?.role === 'Teacher'
   const [deptId, setDeptId] = useState(departments[0]?.id || '')
   const [courseId, setCourseId] = useState('')
   const [date, setDate] = useState('2026-10-31')
@@ -57,16 +60,28 @@ export function AttendancePage() {
   }
 
   const today = '2026-10-31'
-  const todayAtt = attendance.filter(a => a.date === today)
+  const todayAtt = isStudent && session
+    ? attendance.filter(a => a.date === today && a.studentId === session.userId)
+    : attendance.filter(a => a.date === today)
   const present = todayAtt.filter(a => a.status === 'Present').length
   const absent = todayAtt.filter(a => a.status === 'Absent').length
   const late = todayAtt.filter(a => a.status === 'Late').length
-  const rate = percent(present + late, todayAtt.length)
+  const myTotal = isStudent && session ? attendance.filter(a => a.studentId === session.userId).length : todayAtt.length
+  const rate = isStudent && session
+    ? percent(attendance.filter(a => a.studentId === session.userId && (a.status === 'Present' || a.status === 'Late')).length, myTotal)
+    : percent(present + late, todayAtt.length)
 
   const reportRows = useMemo(() => {
-    const rows = attendance.filter(a => !reportCourse || a.courseId === reportCourse)
+    let rows = attendance.filter(a => !reportCourse || a.courseId === reportCourse)
+    if (isStudent && session) {
+      rows = rows.filter(a => a.studentId === session.userId)
+    }
+    if (isTeacher && session) {
+      const myIds = courses.filter(c => c.teacherId === session.userId).map(c => c.id)
+      rows = rows.filter(a => myIds.includes(a.courseId))
+    }
     return rows.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0, 200)
-  }, [attendance, reportCourse])
+  }, [attendance, reportCourse, isStudent, isTeacher, session, courses])
 
   const exportReport = () => {
     downloadCSV('zion-attendance.csv', reportRows.map(a => {
@@ -87,7 +102,8 @@ export function AttendancePage() {
         <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">Attendance Rate</p><p className="mt-2 text-2xl font-semibold">{rate}%</p></CardContent></Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
+      <div className={isStudent ? '' : 'grid gap-6 xl:grid-cols-[420px_1fr]'}>
+        {!isStudent && (
         <Card>
           <CardHeader><CardTitle>Record Attendance</CardTitle><CardDescription>Select class context and mark each student.</CardDescription></CardHeader>
           <CardContent className="space-y-4">
@@ -98,39 +114,65 @@ export function AttendancePage() {
             <p className="text-xs text-muted-foreground">Tip: Load sheet to prefill existing marks for the selected date and course.</p>
           </CardContent>
         </Card>
+        )}
 
         <Card>
-          <CardHeader><CardTitle>Attendance Sheet</CardTitle><CardDescription>{selectedCourse ? `${selectedCourse.code} - ${selectedCourse.name}` : 'Select a course'} · {date}</CardDescription></CardHeader>
+          <CardHeader>
+            <CardTitle>{isStudent ? 'My Attendance History' : 'Attendance Sheet'}</CardTitle>
+            <CardDescription>{isStudent ? 'Your personal attendance records across all courses.' : selectedCourse ? `${selectedCourse.code} - ${selectedCourse.name}` : 'Select a course'} {!isStudent && `· ${date}`}</CardDescription>
+          </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Student</th><th className="py-2 pr-4">ID</th><th className="py-2">Status</th></tr></thead>
-                <tbody>
-                  {enrolledStudents.map(s => {
-                    const existing = existingForSession.find(a=>a.studentId===s.id)
-                    const value = marks[s.id] || existing?.status || 'Present'
-                    return (
-                      <tr key={s.id} className="border-b border-border/60">
-                        <td className="py-3 pr-4 font-medium">{s.firstName} {s.lastName}</td>
-                        <td className="py-3 pr-4 text-muted-foreground">{s.studentId}</td>
-                        <td className="py-3">
-                          <div className="flex flex-wrap gap-2">
-                            {(['Present','Absent','Late','Excused'] as AttendanceStatus[]).map(st => (
-                              <button key={st} onClick={()=>setStatus(s.id, st)} className={`rounded-md px-2.5 py-1 text-xs font-medium border ${value===st ? (st==='Present'?'bg-emerald-50 text-emerald-700 border-emerald-200':st==='Absent'?'bg-red-50 text-red-700 border-red-200':st==='Late'?'bg-amber-50 text-amber-700 border-amber-200':'bg-slate-100 text-slate-700 border-slate-200') : 'border-border text-muted-foreground hover:bg-muted'}`}>{st}</button>
-                            ))}
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                  {enrolledStudents.length===0 && <tr><td colSpan={3} className="py-10 text-center text-muted-foreground">No enrolled students found for this course.</td></tr>}
-                </tbody>
+                {isStudent ? (
+                  <>
+                    <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Date</th><th className="py-2 pr-4">Course</th><th className="py-2">Status</th></tr></thead>
+                    <tbody>
+                      {reportRows.slice(0, 50).map(a => {
+                        const c = courses.find(x => x.id === a.courseId)
+                        return (
+                          <tr key={a.id} className="border-b border-border/60">
+                            <td className="py-3 pr-4">{a.date}</td>
+                            <td className="py-3 pr-4">{c?.code} - {c?.name}</td>
+                            <td className="py-3"><Badge variant={statusVariant(a.status)}>{a.status}</Badge></td>
+                          </tr>
+                        )
+                      })}
+                      {reportRows.length === 0 && <tr><td colSpan={3} className="py-10 text-center text-muted-foreground">No attendance records found.</td></tr>}
+                    </tbody>
+                  </>
+                ) : (
+                  <>
+                    <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Student</th><th className="py-2 pr-4">ID</th><th className="py-2">Status</th></tr></thead>
+                    <tbody>
+                      {enrolledStudents.map(s => {
+                        const existing = existingForSession.find(a => a.studentId === s.id)
+                        const value = marks[s.id] || existing?.status || 'Present'
+                        return (
+                          <tr key={s.id} className="border-b border-border/60">
+                            <td className="py-3 pr-4 font-medium">{s.firstName} {s.lastName}</td>
+                            <td className="py-3 pr-4 text-muted-foreground">{s.studentId}</td>
+                            <td className="py-3">
+                              <div className="flex flex-wrap gap-2">
+                                {(['Present','Absent','Late','Excused'] as AttendanceStatus[]).map(st => (
+                                  <button key={st} onClick={() => setStatus(s.id, st)} className={`rounded-md px-2.5 py-1 text-xs font-medium border ${value===st ? (st==='Present'?'bg-emerald-50 text-emerald-700 border-emerald-200':st==='Absent'?'bg-red-50 text-red-700 border-red-200':st==='Late'?'bg-amber-50 text-amber-700 border-amber-200':'bg-slate-100 text-slate-700 border-slate-200') : 'border-border text-muted-foreground hover:bg-muted'}`}>{st}</button>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                      {enrolledStudents.length === 0 && <tr><td colSpan={3} className="py-10 text-center text-muted-foreground">No enrolled students found for this course.</td></tr>}
+                    </tbody>
+                  </>
+                )}
               </table>
             </div>
           </CardContent>
         </Card>
       </div>
 
+      {!isStudent && (
       <Card>
         <CardHeader className="flex flex-row items-start justify-between gap-4"><div><CardTitle>Attendance Records</CardTitle><CardDescription>Recent attendance records across courses.</CardDescription></div>
           <div className="w-64"><Select value={reportCourse} onChange={e=>setReportCourse(e.target.value)}><option value="">All Courses</option>{courses.map(c=><option key={c.id} value={c.id}>{c.code}</option>)}</Select></div>
@@ -141,6 +183,7 @@ export function AttendancePage() {
           </tbody></table></div>
         </CardContent>
       </Card>
+      )}
     </div>
   )
 }

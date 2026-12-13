@@ -21,29 +21,14 @@ const DAMAGE_FINE = 500
 const LOST_FINE = 1000
 const CATEGORIES = ['Programming', 'Networking', 'Business', 'Accounting', 'Engineering', 'Mathematics', 'Science', 'Literature', 'Other']
 
-const emptyBook = {
-  title: '', author: '', publisher: '', isbn: '',
-  category: 'Programming', totalCopies: 1, availableCopies: 1, status: 'Available',
-}
-
-const emptyIssue = {
-  studentId: '',
-  bookId: '',
-  borrowDate: new Date().toISOString().slice(0, 10),
-  dueDate: '',
-}
-
-const emptyIncident = {
-  borrowRecordId: '',
-  type: 'Damaged',
-  note: '',
-}
+const emptyBook = { title: '', author: '', publisher: '', isbn: '', category: 'Programming', totalCopies: 1, availableCopies: 1, status: 'Available' }
+const emptyIssue = { studentId: '', bookId: '', borrowDate: new Date().toISOString().slice(0, 10), dueDate: '' }
+const emptyIncident = { borrowRecordId: '', type: 'Damaged', note: '' }
 
 function calcOverdueDays(dueDate: string, returnDate?: string): number {
   const due = new Date(dueDate).getTime()
   const compared = returnDate ? new Date(returnDate).getTime() : Date.now()
-  const diff = Math.floor((compared - due) / (1000 * 60 * 60 * 24))
-  return Math.max(0, diff)
+  return Math.max(0, Math.floor((compared - due) / (1000 * 60 * 60 * 24)))
 }
 
 function calcFine(dueDate: string, returnDate?: string): number {
@@ -52,6 +37,8 @@ function calcFine(dueDate: string, returnDate?: string): number {
 
 export function LibraryPage() {
   const { books, borrowRecords, students, settings, add, update, remove, updateSettings } = useAppStore()
+  const session = settings.currentSession
+  const isStudent = session?.role === 'Student'
 
   const [tab, setTab] = useState<'books' | 'issue' | 'records' | 'incidents' | 'reports'>('books')
   const [bookOpen, setBookOpen] = useState(false)
@@ -78,43 +65,34 @@ export function LibraryPage() {
       if (r.status === 'Returned' || r.status === 'Lost' || r.status === 'Damaged') return r
       const overdue = calcOverdueDays(r.dueDate) > 0
       return { ...r, status: overdue ? 'Overdue' : 'Borrowed', fine: calcFine(r.dueDate) } as BorrowRecord
-    }),
-    [borrowRecords]
-  )
+    }), [borrowRecords])
+
+  const myBorrowRecords = useMemo(() =>
+    isStudent && session
+      ? syncedRecords.filter(r => r.studentId === session.userId)
+      : syncedRecords,
+    [syncedRecords, isStudent, session])
 
   const filteredRecords = useMemo(() =>
-    syncedRecords.filter(r => !statusFilter || r.status === statusFilter),
-    [syncedRecords, statusFilter]
-  )
+    myBorrowRecords.filter(r => !statusFilter || r.status === statusFilter),
+    [myBorrowRecords, statusFilter])
 
   const incidentRecords = useMemo(() =>
     syncedRecords.filter(r =>
       (r.status === 'Lost' || r.status === 'Damaged') &&
       (!incidentTypeFilter || r.status === incidentTypeFilter)
-    ),
-    [syncedRecords, incidentTypeFilter]
-  )
+    ), [syncedRecords, incidentTypeFilter])
 
   const activeRecords = useMemo(() =>
     syncedRecords.filter(r => r.status === 'Borrowed' || r.status === 'Overdue'),
-    [syncedRecords]
-  )
+    [syncedRecords])
 
   const getStudent = (id: string) => { const s = students.find(x => x.id === id); return s ? `${s.firstName} ${s.lastName}` : '—' }
   const getStudentCode = (id: string) => students.find(x => x.id === id)?.studentId || '—'
   const getBook = (id: string) => books.find(x => x.id === id)
 
-  const openAddBook = () => {
-    setEditingBook(null)
-    setBookForm({ ...emptyBook })
-    setBookOpen(true)
-  }
-
-  const openEditBook = (b: Book) => {
-    setEditingBook(b)
-    setBookForm({ ...b })
-    setBookOpen(true)
-  }
+  const openAddBook = () => { setEditingBook(null); setBookForm({ ...emptyBook }); setBookOpen(true) }
+  const openEditBook = (b: Book) => { setEditingBook(b); setBookForm({ ...b }); setBookOpen(true) }
 
   const submitBook = (e: React.FormEvent) => {
     e.preventDefault()
@@ -150,13 +128,7 @@ export function LibraryPage() {
     if (book.availableCopies < 1) { toast.error('No available copies of this book.'); return }
     const alreadyBorrowed = borrowRecords.some(r => r.studentId === issueForm.studentId && r.bookId === issueForm.bookId && r.status !== 'Returned' && r.status !== 'Lost')
     if (alreadyBorrowed) { toast.error('This student already has an unreturned copy of this book.'); return }
-    add('borrowRecords', {
-      id: uid('brw'), borrowId: `ZTC-BRW-${String(1000 + borrowRecords.length + 1)}`,
-      bookId: issueForm.bookId, studentId: issueForm.studentId,
-      borrowDate: issueForm.borrowDate, dueDate: issueForm.dueDate,
-      status: 'Borrowed', fine: 0,
-      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-    } as BorrowRecord)
+    add('borrowRecords', { id: uid('brw'), borrowId: `ZTC-BRW-${String(1000 + borrowRecords.length + 1)}`, bookId: issueForm.bookId, studentId: issueForm.studentId, borrowDate: issueForm.borrowDate, dueDate: issueForm.dueDate, status: 'Borrowed', fine: 0, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } as BorrowRecord)
     update('books', book.id, { availableCopies: book.availableCopies - 1, status: book.availableCopies - 1 === 0 ? 'Out of Stock' : 'Available' })
     toast.success(`Book issued to ${getStudent(issueForm.studentId)}.`)
     setIssueForm({ ...emptyIssue, borrowDate: new Date().toISOString().slice(0, 10) })
@@ -179,11 +151,7 @@ export function LibraryPage() {
     const record = borrowRecords.find(r => r.id === incidentForm.borrowRecordId)
     if (!record) { toast.error('Borrow record not found.'); return }
     const fine = incidentForm.type === 'Lost' ? LOST_FINE : DAMAGE_FINE
-    update('borrowRecords', record.id, {
-      status: incidentForm.type,
-      fine,
-      returnDate: new Date().toISOString().slice(0, 10),
-    })
+    update('borrowRecords', record.id, { status: incidentForm.type, fine, returnDate: new Date().toISOString().slice(0, 10) })
     if (incidentForm.type === 'Lost') {
       const book = books.find(b => b.id === record.bookId)
       if (book) update('books', book.id, { totalCopies: Math.max(0, book.totalCopies - 1), status: book.availableCopies > 0 ? 'Available' : 'Out of Stock' })
@@ -196,18 +164,7 @@ export function LibraryPage() {
   const exportReport = () => {
     downloadCSV('zion-library-report.csv', syncedRecords.map(r => {
       const b = getBook(r.bookId)
-      return {
-        Borrow_ID: r.borrowId,
-        Student: getStudent(r.studentId),
-        Student_ID: getStudentCode(r.studentId),
-        Book: b?.title || '—',
-        Category: b?.category || '—',
-        Borrow_Date: r.borrowDate,
-        Due_Date: r.dueDate,
-        Return_Date: r.returnDate || '—',
-        Status: r.status,
-        Fine_ETB: r.fine,
-      }
+      return { Borrow_ID: r.borrowId, Student: getStudent(r.studentId), Student_ID: getStudentCode(r.studentId), Book: b?.title || '—', Category: b?.category || '—', Borrow_Date: r.borrowDate, Due_Date: r.dueDate, Return_Date: r.returnDate || '—', Status: r.status, Fine_ETB: r.fine }
     }))
     toast.success('Library report exported.')
   }
@@ -219,18 +176,25 @@ export function LibraryPage() {
     { key: 'category', header: 'Category', render: (b: Book) => <Badge variant="info">{b.category}</Badge> },
     { key: 'copies', header: 'Copies', render: (b: Book) => (<div className="text-sm"><span className="font-medium text-emerald-600">{b.availableCopies}</span><span className="text-muted-foreground"> / {b.totalCopies}</span><p className="text-xs text-muted-foreground">available</p></div>) },
     { key: 'status', header: 'Status', render: (b: Book) => <Badge variant={b.status === 'Available' ? 'success' : 'danger'}>{b.status}</Badge> },
-    { key: 'actions', header: 'Actions', render: (b: Book) => (<div className="flex gap-1"><button onClick={() => openEditBook(b)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16} /></button><button onClick={() => setConfirmId(b.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16} /></button></div>) },
+    { key: 'actions', header: 'Actions', render: (b: Book) => (
+      <div className="flex gap-1">
+        {!isStudent && <>
+          <button onClick={() => openEditBook(b)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16} /></button>
+          <button onClick={() => setConfirmId(b.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16} /></button>
+        </>}
+      </div>
+    )},
   ]
 
   const recordColumns = [
     { key: 'borrowId', header: 'Borrow ID', render: (r: BorrowRecord) => (<div><p className="font-medium">{r.borrowId}</p><p className="text-xs text-muted-foreground">{formatDate(r.borrowDate)}</p></div>) },
-    { key: 'student', header: 'Student', render: (r: BorrowRecord) => (<div><p className="font-medium">{getStudent(r.studentId)}</p><p className="text-xs text-muted-foreground">{getStudentCode(r.studentId)}</p></div>) },
+    ...(!isStudent ? [{ key: 'student', header: 'Student', render: (r: BorrowRecord) => (<div><p className="font-medium">{getStudent(r.studentId)}</p><p className="text-xs text-muted-foreground">{getStudentCode(r.studentId)}</p></div>) }] : []),
     { key: 'book', header: 'Book', render: (r: BorrowRecord) => <span>{getBook(r.bookId)?.title || '—'}</span> },
     { key: 'dueDate', header: 'Due Date', render: (r: BorrowRecord) => formatDate(r.dueDate) },
     { key: 'returnDate', header: 'Returned', render: (r: BorrowRecord) => r.returnDate ? formatDate(r.returnDate) : <span className="text-muted-foreground">—</span> },
     { key: 'fine', header: 'Fine (ETB)', render: (r: BorrowRecord) => (<span className={r.fine > 0 ? 'font-medium text-red-600' : 'text-muted-foreground'}>{r.fine > 0 ? `ETB ${r.fine}` : '—'}</span>) },
     { key: 'status', header: 'Status', render: (r: BorrowRecord) => <Badge variant={statusVariant(r.status)}>{r.status}</Badge> },
-    {
+    ...(!isStudent ? [{
       key: 'actions', header: 'Actions',
       render: (r: BorrowRecord) => r.status === 'Borrowed' || r.status === 'Overdue' ? (
         <div className="flex gap-1">
@@ -238,7 +202,7 @@ export function LibraryPage() {
           <button onClick={() => { setIncidentForm({ ...emptyIncident, borrowRecordId: r.id }); setIncidentOpen(true) }} className="p-1.5 rounded-md hover:bg-amber-50 text-muted-foreground hover:text-amber-600" title="Report incident"><AlertTriangle size={16} /></button>
         </div>
       ) : <span className="text-xs text-muted-foreground capitalize">{r.status}</span>
-    },
+    }] : []),
   ]
 
   const incidentColumns = [
@@ -258,51 +222,50 @@ export function LibraryPage() {
       available: books.filter(b => b.category === cat).reduce((s, b) => s + b.availableCopies, 0),
       borrowed: syncedRecords.filter(r => (r.status === 'Borrowed' || r.status === 'Overdue') && getBook(r.bookId)?.category === cat).length,
     })).filter(c => c.total > 0),
-    [books, syncedRecords]
-  )
+    [books, syncedRecords])
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Library Management"
-        description="Manage books, issue copies to students, track returns, incidents, and generate reports."
+        description={isStudent ? 'Browse books and view your borrow history.' : 'Manage books, issue copies to students, track returns, incidents, and generate reports.'}
         breadcrumbs={[{ label: 'Home' }, { label: 'Library' }]}
-        action={tab === 'books' ? <Button onClick={openAddBook}><Plus size={16} />Add Book</Button> : tab === 'reports' ? <Button variant="outline" onClick={exportReport}><Download size={16} />Export CSV</Button> : undefined}
+        action={
+          tab === 'books' && !isStudent ? <Button onClick={openAddBook}><Plus size={16} />Add Book</Button>
+          : tab === 'reports' && !isStudent ? <Button variant="outline" onClick={exportReport}><Download size={16} />Export CSV</Button>
+          : undefined
+        }
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Total Books" value={totalBooks} icon={Library} tone="blue" />
         <StatCard title="Available Copies" value={totalAvailable} icon={BookCheck} tone="green" />
-        <StatCard title="Currently Borrowed" value={totalBorrowed} icon={BookOpen} tone="amber" />
-        <StatCard title="Overdue" value={totalOverdue} icon={AlertCircle} tone="rose" />
+        {isStudent ? (
+          <>
+            <StatCard title="My Borrowed" value={myBorrowRecords.filter(r => r.status === 'Borrowed' || r.status === 'Overdue').length} icon={BookOpen} tone="amber" />
+            <StatCard title="My Overdue" value={myBorrowRecords.filter(r => r.status === 'Overdue').length} icon={AlertCircle} tone="rose" />
+          </>
+        ) : (
+          <>
+            <StatCard title="Currently Borrowed" value={totalBorrowed} icon={BookOpen} tone="amber" />
+            <StatCard title="Overdue" value={totalOverdue} icon={AlertCircle} tone="rose" />
+          </>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-border pb-2">
-        {([
-          ['books', 'Books Catalog'],
-          ['issue', 'Issue Book'],
-          ['records', 'Borrow Records'],
-          ['incidents', 'Lost & Damaged'],
-          ['reports', 'Reports'],
-        ] as const).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => {
-              setTab(key)
-              if (key === 'incidents') {
-                updateSettings({ libraryIncidentsSeen: totalLost + totalDamaged })
-              }
-            }}
-            className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${tab === key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}
-          >
-            {label}
-            {key === 'incidents' && (totalLost + totalDamaged) > (settings.libraryIncidentsSeen ?? 0) && (
-              <span className="ml-2 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                {(totalLost + totalDamaged) - (settings.libraryIncidentsSeen ?? 0)}
-              </span>
+        <button onClick={() => setTab('books')} className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${tab === 'books' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>Books Catalog</button>
+        {!isStudent && <button onClick={() => setTab('issue')} className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${tab === 'issue' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>Issue Book</button>}
+        <button onClick={() => setTab('records')} className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${tab === 'records' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{isStudent ? 'My Borrows' : 'Borrow Records'}</button>
+        {!isStudent && <>
+          <button onClick={() => { setTab('incidents'); updateSettings({ libraryIncidentsSeen: totalLost + totalDamaged }) }} className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${tab === 'incidents' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>
+            Lost & Damaged
+            {(totalLost + totalDamaged) > (settings.libraryIncidentsSeen ?? 0) && (
+              <span className="ml-2 rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-semibold text-white">{(totalLost + totalDamaged) - (settings.libraryIncidentsSeen ?? 0)}</span>
             )}
           </button>
-        ))}
+          <button onClick={() => setTab('reports')} className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${tab === 'reports' ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>Reports</button>
+        </>}
       </div>
 
       {tab === 'books' && (
@@ -318,34 +281,13 @@ export function LibraryPage() {
       {tab === 'issue' && (
         <div className="grid gap-6 xl:grid-cols-[420px_1fr]">
           <Card>
-            <CardHeader>
-              <CardTitle>Issue a Book</CardTitle>
-              <CardDescription>Select a student and an available book to issue. Available copies decrease by one automatically.</CardDescription>
-            </CardHeader>
+            <CardHeader><CardTitle>Issue a Book</CardTitle><CardDescription>Select a student and an available book to issue.</CardDescription></CardHeader>
             <CardContent>
               <form onSubmit={issueBook} className="space-y-4">
-                <div>
-                  <Label>Student *</Label>
-                  <Select value={issueForm.studentId} onChange={e => setIssueForm({ ...issueForm, studentId: e.target.value })} required>
-                    <option value="">Select student</option>
-                    {students.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName} ({s.studentId})</option>)}
-                  </Select>
-                </div>
-                <div>
-                  <Label>Book *</Label>
-                  <Select value={issueForm.bookId} onChange={e => setIssueForm({ ...issueForm, bookId: e.target.value })} required>
-                    <option value="">Select book</option>
-                    {books.map(b => <option key={b.id} value={b.id} disabled={b.availableCopies === 0}>{b.title} — {b.availableCopies} available</option>)}
-                  </Select>
-                </div>
-                <div>
-                  <Label>Borrow Date *</Label>
-                  <Input type="date" value={issueForm.borrowDate} onChange={e => setIssueForm({ ...issueForm, borrowDate: e.target.value })} required />
-                </div>
-                <div>
-                  <Label>Due Date *</Label>
-                  <Input type="date" value={issueForm.dueDate} min={issueForm.borrowDate} onChange={e => setIssueForm({ ...issueForm, dueDate: e.target.value })} required />
-                </div>
+                <div><Label>Student *</Label><Select value={issueForm.studentId} onChange={e => setIssueForm({ ...issueForm, studentId: e.target.value })} required><option value="">Select student</option>{students.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName} ({s.studentId})</option>)}</Select></div>
+                <div><Label>Book *</Label><Select value={issueForm.bookId} onChange={e => setIssueForm({ ...issueForm, bookId: e.target.value })} required><option value="">Select book</option>{books.map(b => <option key={b.id} value={b.id} disabled={b.availableCopies === 0}>{b.title} — {b.availableCopies} available</option>)}</Select></div>
+                <div><Label>Borrow Date *</Label><Input type="date" value={issueForm.borrowDate} onChange={e => setIssueForm({ ...issueForm, borrowDate: e.target.value })} required /></div>
+                <div><Label>Due Date *</Label><Input type="date" value={issueForm.dueDate} min={issueForm.borrowDate} onChange={e => setIssueForm({ ...issueForm, dueDate: e.target.value })} required /></div>
                 <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
                   Late return fine: <span className="font-medium text-foreground">ETB {FINE_PER_DAY}/day</span> · Damaged: <span className="font-medium text-foreground">ETB {DAMAGE_FINE}</span> · Lost: <span className="font-medium text-foreground">ETB {LOST_FINE}</span>
                 </div>
@@ -353,23 +295,12 @@ export function LibraryPage() {
               </form>
             </CardContent>
           </Card>
-
           <Card>
-            <CardHeader>
-              <CardTitle>Currently Borrowed</CardTitle>
-              <CardDescription>Books that have not yet been returned.</CardDescription>
-            </CardHeader>
+            <CardHeader><CardTitle>Currently Borrowed</CardTitle><CardDescription>Books that have not yet been returned.</CardDescription></CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-muted-foreground">
-                      <th className="py-2 pr-4">Student</th>
-                      <th className="py-2 pr-4">Book</th>
-                      <th className="py-2 pr-4">Due Date</th>
-                      <th className="py-2">Status</th>
-                    </tr>
-                  </thead>
+                  <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Student</th><th className="py-2 pr-4">Book</th><th className="py-2 pr-4">Due Date</th><th className="py-2">Status</th></tr></thead>
                   <tbody>
                     {activeRecords.map(r => (
                       <tr key={r.id} className="border-b border-border/60">
@@ -392,7 +323,7 @@ export function LibraryPage() {
         <DataTable
           data={filteredRecords}
           columns={recordColumns}
-          searchPlaceholder="Search by student or borrow ID..."
+          searchPlaceholder="Search by borrow ID..."
           searchKeys={['borrowId', 'status']}
           filters={[{ key: 'status', label: 'All Statuses', value: statusFilter, onChange: setStatusFilter, options: ['Borrowed', 'Returned', 'Overdue', 'Lost', 'Damaged'].map(s => ({ label: s, value: s })) }]}
         />
@@ -402,40 +333,18 @@ export function LibraryPage() {
         <div className="space-y-4">
           <Card>
             <CardHeader className="flex flex-row items-start justify-between">
-              <div>
-                <CardTitle>Lost & Damaged Books</CardTitle>
-                <CardDescription>Track books reported as lost or damaged by students.</CardDescription>
-              </div>
-              <Button onClick={() => { setIncidentForm(emptyIncident); setIncidentOpen(true) }}>
-                <AlertTriangle size={16} />Report Incident
-              </Button>
+              <div><CardTitle>Lost & Damaged Books</CardTitle><CardDescription>Track books reported as lost or damaged by students.</CardDescription></div>
+              <Button onClick={() => { setIncidentForm(emptyIncident); setIncidentOpen(true) }}><AlertTriangle size={16} />Report Incident</Button>
             </CardHeader>
             <CardContent>
               <div className="mb-4 grid gap-4 sm:grid-cols-3">
-                <div className="rounded-lg bg-red-50 dark:bg-red-950/20 p-4">
-                  <p className="text-sm text-muted-foreground">Lost Books</p>
-                  <p className="mt-1 text-2xl font-semibold text-red-600">{totalLost}</p>
-                  <p className="text-xs text-muted-foreground">Fine: ETB {LOST_FINE} each</p>
-                </div>
-                <div className="rounded-lg bg-amber-50 dark:bg-amber-950/20 p-4">
-                  <p className="text-sm text-muted-foreground">Damaged Books</p>
-                  <p className="mt-1 text-2xl font-semibold text-amber-600">{totalDamaged}</p>
-                  <p className="text-xs text-muted-foreground">Fine: ETB {DAMAGE_FINE} each</p>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-4">
-                  <p className="text-sm text-muted-foreground">Total Fines from Incidents</p>
-                  <p className="mt-1 text-2xl font-semibold">ETB {(totalLost * LOST_FINE) + (totalDamaged * DAMAGE_FINE)}</p>
-                </div>
+                <div className="rounded-lg bg-red-50 dark:bg-red-950/20 p-4"><p className="text-sm text-muted-foreground">Lost Books</p><p className="mt-1 text-2xl font-semibold text-red-600">{totalLost}</p><p className="text-xs text-muted-foreground">Fine: ETB {LOST_FINE} each</p></div>
+                <div className="rounded-lg bg-amber-50 dark:bg-amber-950/20 p-4"><p className="text-sm text-muted-foreground">Damaged Books</p><p className="mt-1 text-2xl font-semibold text-amber-600">{totalDamaged}</p><p className="text-xs text-muted-foreground">Fine: ETB {DAMAGE_FINE} each</p></div>
+                <div className="rounded-lg bg-muted/40 p-4"><p className="text-sm text-muted-foreground">Total Fines from Incidents</p><p className="mt-1 text-2xl font-semibold">ETB {(totalLost * LOST_FINE) + (totalDamaged * DAMAGE_FINE)}</p></div>
               </div>
             </CardContent>
           </Card>
-          <DataTable
-            data={incidentRecords}
-            columns={incidentColumns}
-            searchPlaceholder="Search by student or book..."
-            searchKeys={['borrowId', 'status']}
-            filters={[{ key: 'type', label: 'All Types', value: incidentTypeFilter, onChange: setIncidentTypeFilter, options: [{ label: 'Lost', value: 'Lost' }, { label: 'Damaged', value: 'Damaged' }] }]}
-          />
+          <DataTable data={incidentRecords} columns={incidentColumns} searchPlaceholder="Search by student or book..." searchKeys={['borrowId', 'status']} filters={[{ key: 'type', label: 'All Types', value: incidentTypeFilter, onChange: setIncidentTypeFilter, options: [{ label: 'Lost', value: 'Lost' }, { label: 'Damaged', value: 'Damaged' }] }]} />
         </div>
       )}
 
@@ -447,21 +356,12 @@ export function LibraryPage() {
             <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">Total Fines Collected</p><p className="mt-2 text-2xl font-semibold text-emerald-600">ETB {totalFinesCollected}</p></CardContent></Card>
             <Card><CardContent className="p-5"><p className="text-sm text-muted-foreground">Lost / Damaged</p><p className="mt-2 text-2xl font-semibold text-red-600">{totalLost + totalDamaged}</p></CardContent></Card>
           </div>
-
           <Card>
             <CardHeader><CardTitle>Books by Category</CardTitle><CardDescription>Inventory breakdown across all categories.</CardDescription></CardHeader>
             <CardContent>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-muted-foreground">
-                      <th className="py-2 pr-4">Category</th>
-                      <th className="py-2 pr-4">Total Copies</th>
-                      <th className="py-2 pr-4">Available</th>
-                      <th className="py-2 pr-4">Borrowed</th>
-                      <th className="py-2">Availability</th>
-                    </tr>
-                  </thead>
+                  <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Category</th><th className="py-2 pr-4">Total Copies</th><th className="py-2 pr-4">Available</th><th className="py-2 pr-4">Borrowed</th><th className="py-2">Availability</th></tr></thead>
                   <tbody>
                     {categoryStats.map(c => (
                       <tr key={c.category} className="border-b border-border/60">
@@ -471,9 +371,7 @@ export function LibraryPage() {
                         <td className="py-3 pr-4 text-amber-600 font-medium">{c.borrowed}</td>
                         <td className="py-3">
                           <div className="flex items-center gap-2">
-                            <div className="h-2 w-24 rounded-full bg-muted overflow-hidden">
-                              <div className="h-full rounded-full bg-emerald-500" style={{ width: `${c.total > 0 ? Math.round((c.available / c.total) * 100) : 0}%` }} />
-                            </div>
+                            <div className="h-2 w-24 rounded-full bg-muted overflow-hidden"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${c.total > 0 ? Math.round((c.available / c.total) * 100) : 0}%` }} /></div>
                             <span className="text-xs text-muted-foreground">{c.total > 0 ? Math.round((c.available / c.total) * 100) : 0}%</span>
                           </div>
                         </td>
@@ -485,41 +383,26 @@ export function LibraryPage() {
               </div>
             </CardContent>
           </Card>
-
           <div className="grid gap-4 xl:grid-cols-2">
             <Card>
               <CardHeader><CardTitle>Borrow Status Summary</CardTitle></CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {[
-                    ['Borrowed', syncedRecords.filter(r => r.status === 'Borrowed').length, 'text-blue-600'],
-                    ['Overdue', syncedRecords.filter(r => r.status === 'Overdue').length, 'text-amber-600'],
-                    ['Returned', syncedRecords.filter(r => r.status === 'Returned').length, 'text-emerald-600'],
-                    ['Lost', totalLost, 'text-red-600'],
-                    ['Damaged', totalDamaged, 'text-orange-600'],
-                  ].map(([label, count, color]) => (
+                  {[['Borrowed', syncedRecords.filter(r => r.status === 'Borrowed').length, 'text-blue-600'], ['Overdue', syncedRecords.filter(r => r.status === 'Overdue').length, 'text-amber-600'], ['Returned', syncedRecords.filter(r => r.status === 'Returned').length, 'text-emerald-600'], ['Lost', totalLost, 'text-red-600'], ['Damaged', totalDamaged, 'text-orange-600']].map(([label, count, color]) => (
                     <div key={label as string} className="flex items-center justify-between border-b border-border/60 pb-3 last:border-0 last:pb-0">
-                      <span className="text-sm">{label}</span>
-                      <span className={`font-semibold ${color}`}>{count}</span>
+                      <span className="text-sm">{label}</span><span className={`font-semibold ${color}`}>{count}</span>
                     </div>
                   ))}
                 </div>
               </CardContent>
             </Card>
-
             <Card>
               <CardHeader><CardTitle>Fine Summary</CardTitle></CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {[
-                    ['Overdue Fines', syncedRecords.filter(r => r.status === 'Overdue' || r.status === 'Returned').reduce((s, r) => s + (r.fine || 0), 0)],
-                    ['Lost Book Fines', totalLost * LOST_FINE],
-                    ['Damaged Book Fines', totalDamaged * DAMAGE_FINE],
-                    ['Total Fines', totalFinesCollected + (totalLost * LOST_FINE) + (totalDamaged * DAMAGE_FINE)],
-                  ].map(([label, amount]) => (
+                  {[['Overdue Fines', syncedRecords.filter(r => r.status === 'Overdue' || r.status === 'Returned').reduce((s, r) => s + (r.fine || 0), 0)], ['Lost Book Fines', totalLost * LOST_FINE], ['Damaged Book Fines', totalDamaged * DAMAGE_FINE], ['Total Fines', totalFinesCollected + (totalLost * LOST_FINE) + (totalDamaged * DAMAGE_FINE)]].map(([label, amount]) => (
                     <div key={label as string} className="flex items-center justify-between border-b border-border/60 pb-3 last:border-0 last:pb-0">
-                      <span className="text-sm">{label}</span>
-                      <span className={`font-semibold ${label === 'Total Fines' ? 'text-foreground' : 'text-muted-foreground'}`}>ETB {amount}</span>
+                      <span className="text-sm">{label}</span><span className={`font-semibold ${label === 'Total Fines' ? 'text-foreground' : 'text-muted-foreground'}`}>ETB {amount}</span>
                     </div>
                   ))}
                 </div>
@@ -531,13 +414,7 @@ export function LibraryPage() {
 
       <Dialog open={bookOpen} onOpenChange={setBookOpen}>
         <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <div>
-              <DialogTitle>{editingBook ? 'Edit Book' : 'Add New Book'}</DialogTitle>
-              <DialogDescription>{editingBook ? 'Update book details.' : 'Enter the book details to add it to the library catalog.'}</DialogDescription>
-            </div>
-            <DialogClose onClose={() => setBookOpen(false)} />
-          </DialogHeader>
+          <DialogHeader><div><DialogTitle>{editingBook ? 'Edit Book' : 'Add New Book'}</DialogTitle><DialogDescription>{editingBook ? 'Update book details.' : 'Enter the book details to add it to the library catalog.'}</DialogDescription></div><DialogClose onClose={() => setBookOpen(false)} /></DialogHeader>
           <form onSubmit={submitBook} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2"><Label>Title *</Label><Input value={bookForm.title} onChange={e => setBookForm({ ...bookForm, title: e.target.value })} required /></div>
@@ -548,68 +425,31 @@ export function LibraryPage() {
               <div><Label>Total Copies</Label><Input type="number" min={1} value={bookForm.totalCopies} onChange={e => setBookForm({ ...bookForm, totalCopies: e.target.value })} /></div>
               <div><Label>Available Copies</Label><Input type="number" min={0} max={bookForm.totalCopies} value={bookForm.availableCopies} onChange={e => setBookForm({ ...bookForm, availableCopies: e.target.value })} /></div>
             </div>
-            <div className="flex justify-end gap-2 border-t pt-4">
-              <Button type="button" variant="outline" onClick={() => setBookOpen(false)}>Cancel</Button>
-              <Button type="submit">{editingBook ? 'Save Changes' : 'Add Book'}</Button>
-            </div>
+            <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setBookOpen(false)}>Cancel</Button><Button type="submit">{editingBook ? 'Save Changes' : 'Add Book'}</Button></div>
           </form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={incidentOpen} onOpenChange={v => { if (!v) { setIncidentOpen(false); setIncidentForm(emptyIncident) } }}>
         <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <div>
-              <DialogTitle>Report Lost or Damaged Book</DialogTitle>
-              <DialogDescription>Select the borrow record and incident type. A fine will be applied automatically.</DialogDescription>
-            </div>
-            <DialogClose onClose={() => { setIncidentOpen(false); setIncidentForm(emptyIncident) }} />
-          </DialogHeader>
+          <DialogHeader><div><DialogTitle>Report Lost or Damaged Book</DialogTitle><DialogDescription>Select the borrow record and incident type. A fine will be applied automatically.</DialogDescription></div><DialogClose onClose={() => { setIncidentOpen(false); setIncidentForm(emptyIncident) }} /></DialogHeader>
           <form onSubmit={reportIncident} className="space-y-4">
-            <div>
-              <Label>Borrow Record *</Label>
-              <Select value={incidentForm.borrowRecordId} onChange={e => setIncidentForm({ ...incidentForm, borrowRecordId: e.target.value })} required>
-                <option value="">Select active borrow record</option>
-                {activeRecords.map(r => (
-                  <option key={r.id} value={r.id}>
-                    {getStudent(r.studentId)} — {getBook(r.bookId)?.title || '—'} (due {r.dueDate})
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label>Incident Type *</Label>
-              <Select value={incidentForm.type} onChange={e => setIncidentForm({ ...incidentForm, type: e.target.value })}>
-                <option value="Damaged">Damaged — ETB {DAMAGE_FINE} fine</option>
-                <option value="Lost">Lost — ETB {LOST_FINE} fine</option>
-              </Select>
-            </div>
-            <div>
-              <Label>Notes</Label>
-              <Textarea value={incidentForm.note} onChange={e => setIncidentForm({ ...incidentForm, note: e.target.value })} placeholder="Describe the condition or circumstances..." className="min-h-[80px]" />
-            </div>
+            <div><Label>Borrow Record *</Label><Select value={incidentForm.borrowRecordId} onChange={e => setIncidentForm({ ...incidentForm, borrowRecordId: e.target.value })} required><option value="">Select active borrow record</option>{activeRecords.map(r => <option key={r.id} value={r.id}>{getStudent(r.studentId)} — {getBook(r.bookId)?.title || '—'} (due {r.dueDate})</option>)}</Select></div>
+            <div><Label>Incident Type *</Label><Select value={incidentForm.type} onChange={e => setIncidentForm({ ...incidentForm, type: e.target.value })}><option value="Damaged">Damaged — ETB {DAMAGE_FINE} fine</option><option value="Lost">Lost — ETB {LOST_FINE} fine</option></Select></div>
+            <div><Label>Notes</Label><Textarea value={incidentForm.note} onChange={e => setIncidentForm({ ...incidentForm, note: e.target.value })} placeholder="Describe the condition or circumstances..." className="min-h-[80px]" /></div>
             <div className="rounded-lg bg-amber-50 dark:bg-amber-950/20 p-3 text-sm">
               Fine to be applied: <span className="font-semibold text-amber-700 dark:text-amber-400">ETB {incidentForm.type === 'Lost' ? LOST_FINE : DAMAGE_FINE}</span>
               {incidentForm.type === 'Lost' && <p className="text-xs text-muted-foreground mt-1">The book's total copy count will also be reduced by 1.</p>}
             </div>
-            <div className="flex justify-end gap-2 border-t pt-4">
-              <Button type="button" variant="outline" onClick={() => { setIncidentOpen(false); setIncidentForm(emptyIncident) }}>Cancel</Button>
-              <Button type="submit" variant="destructive">Record Incident</Button>
-            </div>
+            <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => { setIncidentOpen(false); setIncidentForm(emptyIncident) }}>Cancel</Button><Button type="submit" variant="destructive">Record Incident</Button></div>
           </form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!confirmId} onOpenChange={v => !v && setConfirmId(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader>
-            <div><DialogTitle>Delete Book</DialogTitle><DialogDescription>This book will be permanently removed from the catalog. This cannot be undone.</DialogDescription></div>
-            <DialogClose onClose={() => setConfirmId(null)} />
-          </DialogHeader>
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setConfirmId(null)}>Cancel</Button>
-            <Button variant="destructive" onClick={deleteBook}>Delete</Button>
-          </div>
+          <DialogHeader><div><DialogTitle>Delete Book</DialogTitle><DialogDescription>This book will be permanently removed from the catalog. This cannot be undone.</DialogDescription></div><DialogClose onClose={() => setConfirmId(null)} /></DialogHeader>
+          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setConfirmId(null)}>Cancel</Button><Button variant="destructive" onClick={deleteBook}>Delete</Button></div>
         </DialogContent>
       </Dialog>
     </div>

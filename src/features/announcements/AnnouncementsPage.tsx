@@ -17,7 +17,9 @@ import type { Announcement } from '@/types'
 const empty = { title:'', description:'', category:'General', publishDate: new Date().toISOString().slice(0,10), audience:'Everyone', departmentId:'', author:'Administration Office' }
 
 export function AnnouncementsPage() {
-  const { announcements, departments, add, update, remove } = useAppStore()
+  const { announcements, departments, settings, add, update, remove } = useAppStore()
+  const session = settings.currentSession
+  const isReadOnly = session?.role === 'Student' || session?.role === 'Teacher' || session?.role === 'Parent'
   const [open, setOpen] = useState(false); const [editing, setEditing] = useState<Announcement|null>(null); const [form, setForm] = useState<any>(empty); const [confirmId, setConfirmId] = useState<string|null>(null)
   const [categoryFilter, setCategoryFilter] = useState('')
   const filtered = useMemo(()=>announcements.filter(a=>!categoryFilter||a.category===categoryFilter).sort((a,b)=>b.publishDate.localeCompare(a.publishDate)),[announcements,categoryFilter])
@@ -27,7 +29,7 @@ export function AnnouncementsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Announcements" description="Publish and manage college communications." breadcrumbs={[{label:'Home'},{label:'Announcements'}]} action={<Button onClick={openAdd}><Plus size={16}/>New Announcement</Button>} />
+      <PageHeader title="Announcements" description="Publish and manage college communications." breadcrumbs={[{label:'Home'},{label:'Announcements'}]} action={!isReadOnly ? <Button onClick={openAdd}><Plus size={16}/>New Announcement</Button> : undefined} />
       <div className="flex gap-3 items-center">
         <div className="w-56"><Select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="">All Categories</option>{['General','Academic','Examination','Financial','Events'].map(c=><option key={c} value={c}>{c}</option>)}</Select></div>
       </div>
@@ -47,8 +49,10 @@ export function AnnouncementsPage() {
                   <p className="text-xs text-muted-foreground">By {a.author}{a.departmentId ? ` · ${departments.find(d=>d.id===a.departmentId)?.name || ''}` : ''}</p>
                 </div>
                 <div className="flex gap-1 shrink-0">
-                  <button onClick={()=>openEdit(a)} className="p-2 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button>
-                  <button onClick={()=>setConfirmId(a.id)} className="p-2 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button>
+                  {!isReadOnly && <>
+                    <button onClick={()=>openEdit(a)} className="p-2 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button>
+                    <button onClick={()=>setConfirmId(a.id)} className="p-2 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button>
+                  </>}
                 </div>
               </div>
             </CardContent>

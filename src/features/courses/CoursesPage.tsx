@@ -17,10 +17,26 @@ import type { Course } from '@/types'
 const empty = { code:'', name:'', description:'', departmentId:'', programId:'', creditHours:3, semester:'Semester I', academicYear:'2026/2027', teacherId:'', status:'Active' }
 
 export function CoursesPage() {
-  const { courses, departments, programs, teachers, enrollments, students, add, update, remove } = useAppStore()
+  const { courses, departments, programs, teachers, enrollments, students, settings, add, update, remove } = useAppStore()
+  const session = settings.currentSession
+  const isStudent = session?.role === 'Student'
+  const isTeacher = session?.role === 'Teacher'
+  const isReadOnly = isStudent || isTeacher
+
   const [open, setOpen] = useState(false); const [editing, setEditing] = useState<Course|null>(null); const [form, setForm] = useState<any>(empty); const [confirmId, setConfirmId] = useState<string|null>(null)
   const [deptFilter, setDeptFilter] = useState(''); const [semFilter, setSemFilter] = useState(''); const [view, setView] = useState<Course|null>(null)
-  const filtered = useMemo(()=>courses.filter(c=>(!deptFilter||c.departmentId===deptFilter)&&(!semFilter||c.semester===semFilter)),[courses,deptFilter,semFilter])
+
+  const filtered = useMemo(() => {
+    let list = courses.filter(c=>(!deptFilter||c.departmentId===deptFilter)&&(!semFilter||c.semester===semFilter))
+    if (isStudent && session) {
+      const myIds = enrollments.filter(e => e.studentId === session.userId && e.status !== 'Withdrawn').map(e => e.courseId)
+      list = list.filter(c => myIds.includes(c.id))
+    }
+    if (isTeacher && session) {
+      list = list.filter(c => c.teacherId === session.userId)
+    }
+    return list
+  }, [courses, deptFilter, semFilter, enrollments, session, isStudent, isTeacher])
   const deptName=(id:string)=>departments.find(d=>d.id===id)?.name||'—'
   const progName=(id:string)=>programs.find(p=>p.id===id)?.name||'—'
   const teacherName=(id?:string)=>{const t=teachers.find(x=>x.id===id); return t?`${t.firstName} ${t.lastName}`:'Unassigned'}
@@ -36,12 +52,12 @@ export function CoursesPage() {
     {key:'creditHours',header:'Credits'},
     {key:'semester',header:'Semester'},
     {key:'status',header:'Status',render:(c:Course)=><Badge variant={statusVariant(c.status)}>{c.status}</Badge>},
-    {key:'actions',header:'Actions',render:(c:Course)=><div className="flex gap-1"><button onClick={()=>setView(c)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Eye size={16}/></button><button onClick={()=>openEdit(c)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button><button onClick={()=>setConfirmId(c.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button></div>},
+    {key:'actions',header:'Actions',render:(c:Course)=><div className="flex gap-1"><button onClick={()=>setView(c)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Eye size={16}/></button>{!isReadOnly && <><button onClick={()=>openEdit(c)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button><button onClick={()=>setConfirmId(c.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button></>}</div>},
   ]
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Courses" description="Manage course catalog, assignments, and enrollment visibility." breadcrumbs={[{label:'Home'},{label:'Courses'}]} action={<Button onClick={openAdd}><Plus size={16}/>Add Course</Button>} />
+      <PageHeader title="Courses" description="Manage course catalog, assignments, and enrollment visibility." breadcrumbs={[{label:'Home'},{label:'Courses'}]} action={!isReadOnly ? <Button onClick={openAdd}><Plus size={16}/>Add Course</Button> : undefined} />
       <DataTable data={filtered} columns={columns} searchPlaceholder="Search courses..." searchKeys={['name','code','semester']} filters={[
         {key:'dept',label:'All Departments',value:deptFilter,onChange:setDeptFilter,options:departments.map(d=>({label:d.name,value:d.id}))},
         {key:'sem',label:'All Semesters',value:semFilter,onChange:setSemFilter,options:[{label:'Semester I',value:'Semester I'},{label:'Semester II',value:'Semester II'}]},
