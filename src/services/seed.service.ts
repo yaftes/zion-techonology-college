@@ -38,6 +38,7 @@ export function createSeedData(): AppData {
     appearance: { theme: 'light', sidebarCollapsed: false },
     currentRole: 'Super Administrator',
     libraryIncidentsSeen: 0,
+    currentSession: null,
   }
 
   const departments: Department[] = [
@@ -81,15 +82,15 @@ export function createSeedData(): AppData {
     dateOfBirth: `198${i%8}-0${(i%9)+1}-15`, email: `${t[1].toLowerCase()}.${t[3].toLowerCase()}@ziontech.edu.et`, phone: phone(i+20),
     address: ['Bole, Addis Ababa','Kazanchis, Addis Ababa','CMC, Addis Ababa','Piassa, Addis Ababa','Megenagna, Addis Ababa'][i%5],
     departmentId: depByCode[t[4]], specialization:t[5], qualification:t[6], employmentDate:t[7],
-    status: i === 10 ? 'On Leave' : 'Active', createdAt: now, updatedAt: now,
+    status: i === 10 ? 'On Leave' : 'Active', password: 'teacher123', createdAt: now, updatedAt: now,
   }))
 
   const admins: Administrator[] = [
-    { id:id('adm',1), adminId:'ZTC-A-1001', fullName:'Ato Girma Wolde Mariam', email:'girma.wolde@ziontech.edu.et', phone:phone(1), position:'College Director', role:'Super Administrator', departmentId:undefined, employmentDate:'2014-01-10', status:'Active', createdAt:now, updatedAt:now },
-    { id:id('adm',2), adminId:'ZTC-A-1002', fullName:'W/ro Almaz Bekele Tessema', email:'almaz.bekele@ziontech.edu.et', phone:phone(2), position:'Academic Dean', role:'Academic Administrator', departmentId:id('dep',1), employmentDate:'2016-06-01', status:'Active', createdAt:now, updatedAt:now },
-    { id:id('adm',3), adminId:'ZTC-A-1003', fullName:'Ato Mulugeta Assefa Demeke', email:'mulugeta.assefa@ziontech.edu.et', phone:phone(3), position:'Registrar Head', role:'Registrar', departmentId:undefined, employmentDate:'2017-09-15', status:'Active', createdAt:now, updatedAt:now },
-    { id:id('adm',4), adminId:'ZTC-A-1004', fullName:'W/ro Tigist Hailu Kebede', email:'tigist.hailu@ziontech.edu.et', phone:phone(4), position:'Finance Manager', role:'Finance Administrator', departmentId:id('dep',4), employmentDate:'2018-03-20', status:'Active', createdAt:now, updatedAt:now },
-    { id:id('adm',5), adminId:'ZTC-A-1005', fullName:'Ato Kirubel Tadesse Yilma', email:'kirubel.tadesse@ziontech.edu.et', phone:phone(5), position:'IT Department Head', role:'Department Head', departmentId:id('dep',2), employmentDate:'2019-11-01', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('adm',1), adminId:'ZTC-A-1001', fullName:'Ato Girma Wolde Mariam', email:'girma.wolde@ziontech.edu.et', phone:phone(1), position:'College Director', role:'Super Administrator', departmentId:undefined, employmentDate:'2014-01-10', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
+    { id:id('adm',2), adminId:'ZTC-A-1002', fullName:'W/ro Almaz Bekele Tessema', email:'almaz.bekele@ziontech.edu.et', phone:phone(2), position:'Academic Dean', role:'Academic Administrator', departmentId:id('dep',1), employmentDate:'2016-06-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
+    { id:id('adm',3), adminId:'ZTC-A-1003', fullName:'Ato Mulugeta Assefa Demeke', email:'mulugeta.assefa@ziontech.edu.et', phone:phone(3), position:'Registrar Head', role:'Registrar', departmentId:undefined, employmentDate:'2017-09-15', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
+    { id:id('adm',4), adminId:'ZTC-A-1004', fullName:'W/ro Tigist Hailu Kebede', email:'tigist.hailu@ziontech.edu.et', phone:phone(4), position:'Finance Manager', role:'Finance Administrator', departmentId:id('dep',4), employmentDate:'2018-03-20', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
+    { id:id('adm',5), adminId:'ZTC-A-1005', fullName:'Ato Kirubel Tadesse Yilma', email:'kirubel.tadesse@ziontech.edu.et', phone:phone(5), position:'IT Department Head', role:'Department Head', departmentId:id('dep',2), employmentDate:'2019-11-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
   ]
 
   const students: Student[] = Array.from({length: 50}, (_, i) => {
@@ -111,7 +112,7 @@ export function createSeedData(): AppData {
       departmentId: departments[deptIdx].id, programId: prog.id, academicYear: '2026/2027', semester: sem,
       enrollmentDate: `2026-0${(i%8)+1}-${String(5 + (i%20)).padStart(2,'0')}`, status,
       emergencyName: `${pick(firstM, i+5)} ${pick(last, i+1)}`, emergencyRelation: ['Father','Mother','Guardian','Sibling'][i%4], emergencyPhone: phone(i+200),
-      createdAt: now, updatedAt: now,
+      password: 'student123', createdAt: now, updatedAt: now,
     }
   })
 

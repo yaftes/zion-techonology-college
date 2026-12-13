@@ -9,21 +9,38 @@ export type ExamType = 'Quiz' | 'Assignment' | 'Midterm' | 'Final' | 'Practical'
 export type AnnouncementCategory = 'General' | 'Academic' | 'Examination' | 'Financial' | 'Events'
 export type Audience = 'Everyone' | 'Students' | 'Teachers' | 'Administrators' | 'Specific Department'
 
+export type UserRole =
+  | 'Super Administrator'
+  | 'Academic Administrator'
+  | 'Registrar'
+  | 'Finance Administrator'
+  | 'Department Head'
+  | 'Teacher'
+  | 'Student'
+  | 'Parent'
+
+export interface CurrentSession {
+  userId: string
+  role: UserRole
+  name: string
+  email: string
+}
+
 export interface BaseEntity { id: string; createdAt: string; updatedAt: string }
 
 export interface Student extends BaseEntity {
-  studentId: string; firstName: string; middleName: string; lastName: string; gender: Gender;
+  studentId: string; firstName: string; middleName: string; lastName: string; gender: Gender; password: string;
   dateOfBirth: string; nationality: string; photo?: string; email: string; phone: string; address: string;
   departmentId: string; programId: string; academicYear: string; semester: string; enrollmentDate: string; status: EnrollmentStatus;
   emergencyName: string; emergencyRelation: string; emergencyPhone: string;
 }
 export interface Teacher extends BaseEntity {
-  teacherId: string; firstName: string; middleName: string; lastName: string; gender: Gender;
+  teacherId: string; firstName: string; middleName: string; lastName: string; gender: Gender; password: string;
   dateOfBirth: string; email: string; phone: string; address: string;
   departmentId: string; specialization: string; qualification: string; employmentDate: string; status: EmploymentStatus; photo?: string;
 }
 export interface Administrator extends BaseEntity {
-  adminId: string; fullName: string; photo?: string; email: string; phone: string; position: string;
+  adminId: string; fullName: string; photo?: string; email: string; phone: string; position: string; password: string;
   role: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
   departmentId?: string; employmentDate: string; status: EmploymentStatus;
 }
@@ -77,18 +94,16 @@ export interface Settings {
   appearance: { theme: 'light' | 'dark'; sidebarCollapsed: boolean };
   currentRole: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
   libraryIncidentsSeen: number;
+  currentSession: CurrentSession | null;
 }
 export interface Book extends BaseEntity {
   bookId: string; title: string; author: string; publisher: string; isbn: string; category: string; totalCopies: number; availableCopies: number; status: 'Available' | 'Out of Stock'
 }
-
 export interface BorrowRecord extends BaseEntity {
   borrowId: string; bookId: string; studentId: string; borrowDate: string; dueDate: string; returnDate?: string; status: 'Borrowed' | 'Returned' | 'Overdue' | 'Lost' | 'Damaged'; fine: number
 }
-
-
 export interface AppData {
-  books: Book[]; borrowRecords: BorrowRecord[]
+  books: Book[]; borrowRecords: BorrowRecord[];
   students: Student[]; teachers: Teacher[]; admins: Administrator[]; departments: Department[];
   programs: Program[]; courses: Course[]; enrollments: Enrollment[]; attendance: AttendanceRecord[];
   examinations: Examination[]; grades: Grade[]; timetables: TimetableEntry[]; classrooms: Classroom[];

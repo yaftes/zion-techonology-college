@@ -1,5 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { RequireAuth } from '@/features/auth/RequireAuth'
 import { DashboardPage } from '@/features/dashboard/DashboardPage'
 import { StudentsPage } from '@/features/students/StudentsPage'
 import { StudentProfilePage } from '@/features/students/StudentProfilePage'
@@ -22,8 +24,16 @@ import { LibraryPage } from '@/features/library/LibraryPage'
 
 export const router = createBrowserRouter([
   {
+    path: '/login',
+    element: <LoginPage />,
+  },
+  {
     path: '/',
-    element: <AppLayout />,
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
     children: [
       { index: true, element: <DashboardPage /> },
       { path: 'students', element: <StudentsPage /> },
@@ -43,7 +53,8 @@ export const router = createBrowserRouter([
       { path: 'announcements', element: <AnnouncementsPage /> },
       { path: 'classrooms', element: <ClassroomsPage /> },
       { path: 'settings', element: <SettingsPage /> },
+      { path: 'library', element: <LibraryPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
-      { path: 'library', element: <LibraryPage /> }    ,]
+    ],
   },
 ])

@@ -1,4 +1,4 @@
-import { Bell, Moon, Sun, Search, Menu } from 'lucide-react'
+import { Bell, Moon, Sun, Search, Menu, LogOut } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/stores/app.store'
 import { Input } from '@/components/ui/input'
@@ -7,6 +7,7 @@ import { useState, useMemo } from 'react'
 export function Topbar({ onMenu }: { onMenu?: () => void }) {
   const settings = useAppStore(s => s.settings)
   const updateSettings = useAppStore(s => s.updateSettings)
+  const logout = useAppStore(s => s.logout)
   const notifications = useAppStore(s => s.notifications)
   const markAll = useAppStore(s => s.markAllNotificationsRead)
   const markOne = useAppStore(s => s.markNotificationRead)
@@ -19,6 +20,8 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
   const navigate = useNavigate()
   const location = useLocation()
   const unread = notifications.filter(n => !n.read).length
+
+  const session = settings.currentSession
 
   const results = useMemo(() => {
     const term = q.trim().toLowerCase()
@@ -89,16 +92,19 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
         </div>
         <div className="ml-1 flex items-center gap-3 border-l border-border pl-3">
           <div className="hidden text-right sm:block">
-            <div className="text-sm font-medium text-foreground">Zion Admin</div>
-            <select value={settings.currentRole} onChange={(e)=>updateSettings({ currentRole: e.target.value as any })} className="text-xs text-muted-foreground bg-transparent border-none outline-none cursor-pointer pr-1">
-              <option>Super Administrator</option>
-              <option>Academic Administrator</option>
-              <option>Registrar</option>
-              <option>Finance Administrator</option>
-              <option>Department Head</option>
-            </select>
+            <div className="text-sm font-medium text-foreground">{session?.name || 'Zion Admin'}</div>
+            <div className="text-xs text-muted-foreground">{session?.role || 'Administrator'}</div>
           </div>
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold">ZA</div>
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold">
+            {session ? session.name.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase() : 'ZA'}
+          </div>
+          <button
+            onClick={() => { logout(); navigate('/login') }}
+            className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+            title="Sign out"
+          >
+            <LogOut size={18} />
+          </button>
         </div>
       </div>
     </header>
