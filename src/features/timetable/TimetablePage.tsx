@@ -62,11 +62,11 @@ export function TimetablePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Timetable" description="Manage weekly class schedules and room assignments." breadcrumbs={[{label:'Home'},{label:'Timetable'}]} action={!isReadOnly ? <Button onClick={openAdd}><Plus size={16}/>Add Schedule</Button> : undefined} />
+      <PageHeader title="Timetable" description={isReadOnly ? 'Your weekly class schedule.' : 'Manage weekly class schedules and room assignments.'} breadcrumbs={[{label:'Home'},{label:'Timetable'}]} action={!isReadOnly ? <Button onClick={openAdd}><Plus size={16}/>Add Schedule</Button> : undefined} />
       <div className="flex flex-wrap items-center gap-2">
-        {[['week','Weekly View'],['teacher','Teacher Schedule'],['classroom','Classroom Schedule']].map(([k,l])=><button key={k} onClick={()=>setView(k as any)} className={`rounded-md px-3 py-2 text-sm font-medium ${view===k?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{l}</button>)}
-        {view==='teacher' && <select className="h-10 rounded-md border border-input bg-background px-3 text-sm ml-2" value={filterTeacher} onChange={e=>setFilterTeacher(e.target.value)}><option value="">All Teachers</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}</select>}
-        {view==='classroom' && <select className="h-10 rounded-md border border-input bg-background px-3 text-sm ml-2" value={filterRoom} onChange={e=>setFilterRoom(e.target.value)}><option value="">All Classrooms</option>{classrooms.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+        {!isReadOnly && [['week','Weekly View'],['teacher','Teacher Schedule'],['classroom','Classroom Schedule']].map(([k,l])=><button key={k} onClick={()=>setView(k as any)} className={`rounded-md px-3 py-2 text-sm font-medium ${view===k?'bg-primary text-primary-foreground':'text-muted-foreground hover:bg-muted'}`}>{l}</button>)}
+        {!isReadOnly && view==='teacher' && <select className="h-10 rounded-md border border-input bg-background px-3 text-sm ml-2" value={filterTeacher} onChange={e=>setFilterTeacher(e.target.value)}><option value="">All Teachers</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}</select>}
+        {!isReadOnly && view==='classroom' && <select className="h-10 rounded-md border border-input bg-background px-3 text-sm ml-2" value={filterRoom} onChange={e=>setFilterRoom(e.target.value)}><option value="">All Classrooms</option>{classrooms.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select>}
       </div>
 
       <Card>
@@ -88,7 +88,7 @@ export function TimetablePage() {
                             return <div key={t.id} className="rounded-lg border border-blue-200 bg-blue-50/70 p-2.5 dark:bg-blue-950/20 dark:border-blue-900">
                               <p className="font-medium text-foreground text-xs">{c?.code} {c?.name}</p>
                               <p className="text-[11px] text-muted-foreground mt-1">{t.startTime}-{t.endTime} · {rName(t.classroomId)}</p>
-                              <p className="text-[11px] text-muted-foreground">{tName(t.teacherId)}</p>
+                              {!isReadOnly && <p className="text-[11px] text-muted-foreground">{tName(t.teacherId)}</p>}
                               <div className="mt-2 flex gap-1">{!isReadOnly && <><button onClick={()=>openEdit(t)} className="p-1 rounded hover:bg-white/70 text-muted-foreground"><Pencil size={13}/></button><button onClick={()=>setConfirmId(t.id)} className="p-1 rounded hover:bg-white/70 text-muted-foreground"><Trash2 size={13}/></button></>}</div>
                             </div>
                           })}

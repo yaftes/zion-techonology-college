@@ -23,7 +23,10 @@ export function AttendancePage() {
   const [marks, setMarks] = useState<Record<string, AttendanceStatus>>({})
   const [reportCourse, setReportCourse] = useState('')
 
-  const deptCourses = useMemo(() => courses.filter(c => c.departmentId === deptId), [courses, deptId])
+  const deptCourses = useMemo(() => {
+    if (isTeacher && session) return courses.filter(c => c.teacherId === session.userId)
+    return courses.filter(c => c.departmentId === deptId)
+  }, [courses, deptId, isTeacher, session])
   const selectedCourse = courses.find(c => c.id === (courseId || deptCourses[0]?.id))
   const effectiveCourseId = selectedCourse?.id || ''
   const enrolledStudents = useMemo(() => {
@@ -107,7 +110,7 @@ export function AttendancePage() {
         <Card>
           <CardHeader><CardTitle>Record Attendance</CardTitle><CardDescription>Select class context and mark each student.</CardDescription></CardHeader>
           <CardContent className="space-y-4">
-            <div><Label>Department</Label><Select value={deptId} onChange={e=>{setDeptId(e.target.value); setCourseId('')}}><option value="">Select department</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</Select></div>
+            {!isTeacher && <div><Label>Department</Label><Select value={deptId} onChange={e=>{setDeptId(e.target.value); setCourseId('')}}><option value="">Select department</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</Select></div>}
             <div><Label>Course</Label><Select value={effectiveCourseId} onChange={e=>setCourseId(e.target.value)}><option value="">Select course</option>{deptCourses.map(c=><option key={c.id} value={c.id}>{c.code} - {c.name}</option>)}</Select></div>
             <div><Label>Date</Label><Input type="date" value={date} onChange={e=>setDate(e.target.value)} /></div>
             <div className="flex gap-2"><Button variant="outline" onClick={loadExisting} className="flex-1">Load Sheet</Button><Button onClick={save} className="flex-1">Save Attendance</Button></div>
