@@ -7,8 +7,8 @@ const roleAccess: Record<string, string[]> = {
   'Registrar': ['/', '/reports', '/announcements', '/students', '/departments', '/programs', '/courses', '/enrollments', '/classrooms', '/settings'],
   'Finance Administrator': ['/', '/reports', '/announcements', '/students', '/finance', '/settings'],
   'Department Head': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/settings'],
-  'Teacher': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library'],
-  'Student': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library'],
+  'Teacher': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/lms', '/assignments', '/online-classes'],
+  'Student': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library', '/lms', '/assignments', '/online-classes'],
   'Parent': ['/', '/announcements'],
 }
 

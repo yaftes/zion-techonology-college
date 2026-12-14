@@ -104,9 +104,65 @@ export interface BorrowRecord extends BaseEntity {
   borrowId: string; bookId: string; studentId: string; borrowDate: string; dueDate: string; returnDate?: string; status: 'Borrowed' | 'Returned' | 'Overdue' | 'Lost' | 'Damaged'; fine: number
 }
 
+export type MaterialType = 'PDF' | 'Video' | 'Audio' | 'Presentation' | 'Document' | 'Link' | 'Other'
+
+export interface CourseMaterial extends BaseEntity {
+  courseId: string
+  title: string
+  description: string
+  type: MaterialType
+  url: string
+  topic: string
+  uploadedBy: string
+  academicYear: string
+  semester: string
+}
+
+export type AssignmentStatus = 'Draft' | 'Published' | 'Closed'
+export type SubmissionStatus = 'Submitted' | 'Late' | 'Graded' | 'Missing'
+
+export interface Assignment extends BaseEntity {
+  courseId: string
+  title: string
+  instructions: string
+  dueDate: string
+  maxMarks: number
+  status: AssignmentStatus
+  academicYear: string
+  semester: string
+  createdBy: string
+}
+
+export interface AssignmentSubmission extends BaseEntity {
+  assignmentId: string
+  studentId: string
+  submittedAt: string
+  content: string
+  status: SubmissionStatus
+  marks?: number
+  feedback?: string
+}
+
+export interface OnlineClass extends BaseEntity {
+  sessionId: string
+  courseId: string
+  teacherId: string
+  title: string
+  description: string
+  scheduledDate: string
+  startTime: string
+  endTime: string
+  meetingLink: string
+  platform: 'Jitsi' | 'Zoom' | 'Google Meet' | 'Microsoft Teams' | 'Other'
+  status: 'Scheduled' | 'Live' | 'Completed' | 'Cancelled'
+  academicYear: string
+  semester: string
+}
 
 export interface AppData {
-  books: Book[]; borrowRecords: BorrowRecord[]
+  books: Book[]; borrowRecords: BorrowRecord[];
+  materials: CourseMaterial[]; assignments: Assignment[]; submissions: AssignmentSubmission[];
+  onlineClasses: OnlineClass[];
   students: Student[]; teachers: Teacher[]; admins: Administrator[]; departments: Department[];
   programs: Program[]; courses: Course[]; enrollments: Enrollment[]; attendance: AttendanceRecord[];
   examinations: Examination[]; grades: Grade[]; timetables: TimetableEntry[]; classrooms: Classroom[];

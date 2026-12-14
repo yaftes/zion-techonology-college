@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight } from 'lucide-react'
+import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/stores/app.store'
 
@@ -25,6 +25,11 @@ const groups = [
     { to: '/library', label: 'Library', icon: LibraryBig },
     { to: '/classrooms', label: 'Classrooms', icon: DoorOpen },
   ]},
+  { label: 'Learning', items: [
+    { to: '/lms', label: 'Course Materials', icon: BookMarked },
+    { to: '/assignments', label: 'Assignments', icon: ClipboardList },
+    { to: '/online-classes', label: 'Online Classes', icon: Video },
+  ]},
   { label: 'Operations', items: [
     { to: '/finance', label: 'Finance & Payments', icon: Wallet },
     { to: '/settings', label: 'Settings', icon: Settings },
@@ -33,12 +38,12 @@ const groups = [
 
 const roleAccess: Record<string, string[]> = {
   'Super Administrator': ['*'],
-  'Academic Administrator': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/settings'],
+  'Academic Administrator': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
   'Registrar': ['/', '/reports', '/announcements', '/students', '/departments', '/programs', '/courses', '/enrollments', '/classrooms', '/settings'],
   'Finance Administrator': ['/', '/reports', '/announcements', '/students', '/finance', '/settings'],
-  'Department Head': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/settings'],
-  'Teacher': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library'],
-  'Student': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library'],
+  'Department Head': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
+  'Teacher': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/lms', '/assignments', '/online-classes'],
+  'Student': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library', '/lms', '/assignments', '/online-classes'],
   'Parent': ['/', '/announcements'],
 }
 

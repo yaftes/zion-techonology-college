@@ -1,14 +1,14 @@
 ﻿import { create } from 'zustand'
 import { storageService } from '@/services/storage.service'
 import { createSeedData } from '@/services/seed.service'
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, BorrowRecord, Book, CurrentSession } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, BorrowRecord, Book, CurrentSession, CourseMaterial, Assignment, AssignmentSubmission, OnlineClass } from '@/types'
 
-type EntityKey = keyof Omit<AppData, 'settings'>
 type EntityMap = {
   students: Student; teachers: Teacher; admins: Administrator; departments: Department; programs: Program; courses: Course;
   enrollments: Enrollment; attendance: AttendanceRecord; examinations: Examination; grades: Grade; timetables: TimetableEntry;
   classrooms: Classroom; fees: FeeStructure; payments: Payment; announcements: Announcement; notifications: AppNotification;
   books: Book; borrowRecords: BorrowRecord;
+  materials: CourseMaterial; assignments: Assignment; submissions: AssignmentSubmission; onlineClasses: OnlineClass;
 }
 
 interface AppStore extends AppData {
@@ -39,6 +39,10 @@ export const useAppStore = create<AppStore>((set, get) => ({
       const seeded = createSeedData()
       if (!Array.isArray(existing.books)) existing.books = seeded.books
       if (!Array.isArray(existing.borrowRecords)) existing.borrowRecords = seeded.borrowRecords
+      if (!Array.isArray(existing.materials)) existing.materials = []
+      if (!Array.isArray(existing.assignments)) existing.assignments = []
+      if (!Array.isArray(existing.submissions)) existing.submissions = []
+      if (!Array.isArray(existing.onlineClasses)) existing.onlineClasses = []
       const merged = {
         ...seeded,
         ...existing,
@@ -64,7 +68,9 @@ export const useAppStore = create<AppStore>((set, get) => ({
       students: s.students, teachers: s.teachers, admins: s.admins, departments: s.departments, programs: s.programs, courses: s.courses,
       enrollments: s.enrollments, attendance: s.attendance, examinations: s.examinations, grades: s.grades, timetables: s.timetables,
       classrooms: s.classrooms, fees: s.fees, payments: s.payments, announcements: s.announcements, notifications: s.notifications,
-      books: s.books, borrowRecords: s.borrowRecords, settings: s.settings,
+      books: s.books, borrowRecords: s.borrowRecords,
+      materials: s.materials, assignments: s.assignments, submissions: s.submissions, onlineClasses: s.onlineClasses,
+      settings: s.settings,
     }
     storageService.save(data)
   },
@@ -99,7 +105,13 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
   clearAll: () => {
     const empty = createSeedData()
-    const cleared: AppData = { ...empty, students: [], teachers: [], admins: [], departments: [], programs: [], courses: [], enrollments: [], attendance: [], examinations: [], grades: [], timetables: [], classrooms: [], fees: [], payments: [], announcements: [], notifications: [], books: [], borrowRecords: [] }
+    const cleared: AppData = {
+      ...empty,
+      students: [], teachers: [], admins: [], departments: [], programs: [], courses: [],
+      enrollments: [], attendance: [], examinations: [], grades: [], timetables: [], classrooms: [],
+      fees: [], payments: [], announcements: [], notifications: [],
+      books: [], borrowRecords: [], materials: [], assignments: [], submissions: [], onlineClasses: [],
+    }
     storageService.save(cleared)
     set({ ...cleared, initialized: true })
   },

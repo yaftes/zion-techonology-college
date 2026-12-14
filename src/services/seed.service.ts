@@ -292,5 +292,5 @@ export function createSeedData(): AppData {
     { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
   ]
 
-  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, settings }
+  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, materials: [], assignments: [], submissions: [], onlineClasses: [], settings }
 }

@@ -21,6 +21,9 @@ import { AnnouncementsPage } from '@/features/announcements/AnnouncementsPage'
 import { ClassroomsPage } from '@/features/classrooms/ClassroomsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { LibraryPage } from '@/features/library/LibraryPage'
+import { LMSPage } from '@/features/lms/LMSPage'
+import { AssignmentsPage } from '@/features/assignments/AssignmentsPage'
+import { OnlineClassesPage } from '@/features/online-classes/OnlineClassesPage'
 
 export const router = createBrowserRouter([
   {
@@ -54,6 +57,9 @@ export const router = createBrowserRouter([
       { path: 'classrooms', element: <ClassroomsPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: 'library', element: <LibraryPage /> },
+      { path: 'lms', element: <LMSPage /> },
+      { path: 'assignments', element: <AssignmentsPage /> },
+      { path: 'online-classes', element: <OnlineClassesPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
