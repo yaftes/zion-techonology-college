@@ -16,6 +16,8 @@ export function SettingsPage() {
   const [confirm, setConfirm] = useState<'reset'|'clear'|null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
+
+
   const save = () => { updateSettings(form); toast.success('Settings saved.') }
 
   const onImport = async (file?: File) => {

@@ -18,8 +18,11 @@ import type { Teacher } from '@/types'
 const empty = { firstName:'', middleName:'', lastName:'', gender:'Male', dateOfBirth:'', email:'', phone:'', address:'', departmentId:'', specialization:'', qualification:'', employmentDate: new Date().toISOString().slice(0,10), status:'Active' }
 
 export function TeachersPage() {
-  const { teachers, departments, add, update, remove } = useAppStore()
+  const { teachers, departments, settings, add, update, remove } = useAppStore()
   const navigate = useNavigate()
+  const session = settings.currentSession
+  const isTeacher = session?.role === 'Teacher'
+
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Teacher | null>(null)
   const [form, setForm] = useState<any>(empty)
@@ -27,7 +30,12 @@ export function TeachersPage() {
   const [deptFilter, setDeptFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
 
-  const filtered = useMemo(() => teachers.filter(t => (!deptFilter || t.departmentId === deptFilter) && (!statusFilter || t.status === statusFilter)), [teachers, deptFilter, statusFilter])
+  const filtered = useMemo(() => {
+    if (isTeacher && session) {
+      return teachers.filter(t => t.id === session.userId)
+    }
+    return teachers.filter(t => (!deptFilter || t.departmentId === deptFilter) && (!statusFilter || t.status === statusFilter))
+  }, [teachers, deptFilter, statusFilter, isTeacher, session])
   const getDept = (id: string) => departments.find(d=>d.id===id)?.name || '—'
   const openAdd = () => { setEditing(null); setForm({ ...empty, departmentId: departments[0]?.id || '' }); setOpen(true) }
   const openEdit = (t: Teacher) => { setEditing(t); setForm({ ...t }); setOpen(true) }
@@ -47,17 +55,17 @@ export function TeachersPage() {
     { key:'email', header:'Email' },
     { key:'phone', header:'Phone' },
     { key:'status', header:'Status', render: (t: Teacher) => <Badge variant={statusVariant(t.status)}>{t.status}</Badge> },
-    { key:'actions', header:'Actions', render: (t: Teacher) => <div className="flex gap-1"><button onClick={()=>navigate(`/teachers/${t.id}`)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Eye size={16}/></button><button onClick={()=>openEdit(t)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button><button onClick={()=>setConfirmId(t.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button></div> },
+    { key:'actions', header:'Actions', render: (t: Teacher) => <div className="flex gap-1"><button onClick={()=>navigate(`/teachers/${t.id}`)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Eye size={16}/></button>{!isTeacher && <><button onClick={()=>openEdit(t)} className="p-1.5 rounded-md hover:bg-muted text-muted-foreground"><Pencil size={16}/></button><button onClick={()=>setConfirmId(t.id)} className="p-1.5 rounded-md hover:bg-red-50 text-muted-foreground hover:text-red-600"><Trash2 size={16}/></button></>}</div> },
   ]
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Teacher Management" description="Manage faculty records, assignments, and profiles." breadcrumbs={[{label:'Home'},{label:'Teachers'}]} action={<><Button variant="outline" onClick={()=>{ downloadCSV('zion-teachers.csv', filtered.map(t=>({Teacher_ID:t.teacherId,Name:`${t.firstName} ${t.lastName}`,Gender:t.gender,Department:getDept(t.departmentId),Specialization:t.specialization,Email:t.email,Phone:t.phone,Status:t.status}))); toast.success('Teachers CSV exported.')}}><Download size={16}/>Export CSV</Button><Button onClick={openAdd}><Plus size={16}/>Add Teacher</Button></>} />
+      <PageHeader title={isTeacher ? 'My Profile' : 'Teacher Management'} description={isTeacher ? 'Your teacher profile and assigned courses.' : 'Manage faculty records, assignments, and profiles.'} breadcrumbs={[{label:'Home'},{label:'Teachers'}]} action={!isTeacher ? <><Button variant="outline" onClick={()=>{ downloadCSV('zion-teachers.csv', filtered.map(t=>({Teacher_ID:t.teacherId,Name:`${t.firstName} ${t.lastName}`,Gender:t.gender,Department:getDept(t.departmentId),Specialization:t.specialization,Email:t.email,Phone:t.phone,Status:t.status}))); toast.success('Teachers CSV exported.')}}><Download size={16}/>Export CSV</Button><Button onClick={openAdd}><Plus size={16}/>Add Teacher</Button></> : undefined} />
       <DataTable data={filtered} columns={columns} searchPlaceholder="Search teachers..." searchKeys={['firstName','lastName','teacherId','email','specialization']}
-        filters={[
+        filters={!isTeacher ? [
           { key:'dept', label:'All Departments', value:deptFilter, onChange:setDeptFilter, options: departments.map(d=>({label:d.name,value:d.id})) },
           { key:'status', label:'All Statuses', value:statusFilter, onChange:setStatusFilter, options:[{label:'Active',value:'Active'},{label:'On Leave',value:'On Leave'},{label:'Inactive',value:'Inactive'}] },
-        ]} />
+        ] : []} />
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader><div><DialogTitle>{editing?'Edit Teacher':'Add Teacher'}</DialogTitle><DialogDescription>Manage teacher information and employment details.</DialogDescription></div><DialogClose onClose={()=>setOpen(false)} /></DialogHeader>

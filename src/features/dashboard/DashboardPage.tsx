@@ -15,6 +15,7 @@ export function DashboardPage() {
 
   const session = settings.currentSession
   const isStudent = session?.role === 'Student'
+  const isTeacher = session?.role === 'Teacher'
 
   const getDept = (id: string) => departments.find(d => d.id === id)?.name || '—'
   const getCourse = (id: string) => courses.find(c => c.id === id)
@@ -54,8 +55,29 @@ export function DashboardPage() {
     return { myEnrollments, myCourses, myAttendance, attRate, attPresent, attTotal, myPayments, totalPaid, totalFees, outstanding, myGrades, myUpcomingExams, myTodayClasses, myResults, attendanceByDate, unreadNotifications }
   }, [isStudent, session, enrollments, courses, attendance, payments, grades, examinations, timetables, notifications])
 
+  const teacherData = useMemo(() => {
+    if (!isTeacher || !session) return null
+    const myCourses = courses.filter(c => c.teacherId === session.userId)
+    const myCourseIds = myCourses.map(c => c.id)
+    const myStudentIds = [...new Set(enrollments.filter(e => myCourseIds.includes(e.courseId) && e.status !== 'Withdrawn').map(e => e.studentId))]
+    const myStudents = students.filter(s => myStudentIds.includes(s.id))
+    const today = new Date().toLocaleDateString('en-US', { weekday: 'long' }) as 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday'
+    const myTodayClasses = timetables.filter(t => t.teacherId === session.userId && t.day === today).sort((a, b) => a.startTime.localeCompare(b.startTime))
+    const myUpcomingExams = examinations.filter(e => myCourseIds.includes(e.courseId) && e.status === 'Scheduled').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
+    const myRecentAttendance = attendance.filter(a => myCourseIds.includes(a.courseId))
+    const totalAttendanceRecords = myRecentAttendance.length || 1
+    const presentCount = myRecentAttendance.filter(a => a.status === 'Present' || a.status === 'Late').length
+    const overallAttRate = percent(presentCount, totalAttendanceRecords)
+    const pendingGrades = examinations.filter(e => myCourseIds.includes(e.courseId) && e.status === 'Completed').filter(e => {
+      const enrolled = enrollments.filter(en => en.courseId === e.courseId && en.status !== 'Withdrawn')
+      const graded = grades.filter(g => g.examId === e.id)
+      return graded.length < enrolled.length
+    })
+    return { myCourses, myStudents, myTodayClasses, myUpcomingExams, overallAttRate, pendingGrades }
+  }, [isTeacher, session, courses, enrollments, students, timetables, examinations, attendance, grades])
+
   const adminStats = useMemo(() => {
-    if (isStudent) return null
+    if (isStudent || isTeacher) return null
     const today = '2026-10-31'
     const todayAtt = attendance.filter(a => a.date === today)
     const present = todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length
@@ -65,6 +87,190 @@ export function DashboardPage() {
     const outstanding = Math.max(0, totalExpected - totalCollected)
     return { attRate, outstanding }
   }, [isStudent, attendance, payments, students])
+
+  if (isTeacher && teacherData) {
+    const { myCourses, myStudents, myTodayClasses, myUpcomingExams, overallAttRate, pendingGrades } = teacherData
+    const teacher = teachers.find(t => t.id === session?.userId)
+    const dept = departments.find(d => d.id === teacher?.departmentId)
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title={`Welcome, ${teacher?.firstName || 'Teacher'}`}
+          description={`${teacher?.teacherId} · ${dept?.name || ''} · ${teacher?.specialization || ''}`}
+          breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]}
+        />
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="My Courses" value={myCourses.length} icon={BookOpen} tone="blue" />
+          <StatCard title="My Students" value={myStudents.length} icon={GraduationCap} tone="green" />
+          <StatCard title="Attendance Rate" value={`${overallAttRate}%`} icon={CalendarCheck} tone={overallAttRate >= 75 ? 'green' : 'rose'} />
+          <StatCard title="Pending Grades" value={pendingGrades.length} icon={TrendingUp} tone={pendingGrades.length > 0 ? 'amber' : 'green'} />
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>My Courses</CardTitle>
+              <CardDescription>Courses assigned to you this semester.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {myCourses.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No courses assigned.</p>
+              ) : (
+                <div className="space-y-3">
+                  {myCourses.map(c => {
+                    const enrolled = enrollments.filter(e => e.courseId === c.id && e.status !== 'Withdrawn').length
+                    return (
+                      <div key={c.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                        <div>
+                          <p className="text-sm font-medium text-foreground">{c.name}</p>
+                          <p className="text-xs text-muted-foreground">{c.code} · {c.creditHours} credits · {enrolled} students</p>
+                        </div>
+                        <Badge variant="info">{c.semester}</Badge>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Today's Schedule</CardTitle>
+              <CardDescription>Your classes scheduled for today.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {myTodayClasses.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No classes today.</p>
+              ) : (
+                <div className="space-y-3">
+                  {myTodayClasses.map(t => {
+                    const c = getCourse(t.courseId)
+                    return (
+                      <div key={t.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                        <div>
+                          <p className="text-sm font-medium">{c?.name}</p>
+                          <p className="text-xs text-muted-foreground">{c?.code} · {getRoom(t.classroomId)}</p>
+                        </div>
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">{t.startTime} - {t.endTime}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Upcoming Examinations</CardTitle>
+              <CardDescription>Scheduled exams for your courses.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {myUpcomingExams.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No upcoming exams.</p>
+              ) : (
+                <div className="space-y-3">
+                  {myUpcomingExams.map(e => {
+                    const c = getCourse(e.courseId)
+                    return (
+                      <div key={e.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                        <div>
+                          <p className="text-sm font-medium">{e.name}</p>
+                          <p className="text-xs text-muted-foreground">{c?.code} · Max {e.maxMarks} marks</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-xs text-muted-foreground">{formatDate(e.date)}</p>
+                          <Badge variant="info">{e.type}</Badge>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Pending Grades</CardTitle>
+              <CardDescription>Completed exams that still have ungraded students.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {pendingGrades.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">All exams are fully graded.</p>
+              ) : (
+                <div className="space-y-3">
+                  {pendingGrades.map(e => {
+                    const c = getCourse(e.courseId)
+                    const enrolled = enrollments.filter(en => en.courseId === e.courseId && en.status !== 'Withdrawn').length
+                    const graded = grades.filter(g => g.examId === e.id).length
+                    return (
+                      <div key={e.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                        <div>
+                          <p className="text-sm font-medium">{e.name}</p>
+                          <p className="text-xs text-muted-foreground">{c?.code} · {graded}/{enrolled} graded</p>
+                        </div>
+                        <Badge variant="warning">Pending</Badge>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>My Students</CardTitle>
+              <CardDescription>Students enrolled in your courses.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {myStudents.slice(0, 6).map(s => (
+                  <div key={s.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                    <div>
+                      <p className="text-sm font-medium">{s.firstName} {s.lastName}</p>
+                      <p className="text-xs text-muted-foreground">{s.studentId} · {getDept(s.departmentId)}</p>
+                    </div>
+                    <Badge variant={statusVariant(s.status)}>{s.status}</Badge>
+                  </div>
+                ))}
+                {myStudents.length === 0 && <p className="text-sm text-muted-foreground">No students enrolled.</p>}
+                {myStudents.length > 6 && <p className="text-xs text-muted-foreground text-center pt-2">+{myStudents.length - 6} more students</p>}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Announcements</CardTitle>
+              <CardDescription>Latest communications from the college.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {announcements.slice(0, 5).map(a => (
+                  <div key={a.id} className="border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <Badge variant="info">{a.category}</Badge>
+                      <span className="text-xs text-muted-foreground">{formatDate(a.publishDate)}</span>
+                    </div>
+                    <p className="text-sm font-medium text-foreground">{a.title}</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
 
   if (isStudent && studentData) {
     const { myCourses, attRate, attTotal, attPresent, totalPaid, totalFees, outstanding, myUpcomingExams, myTodayClasses, myResults, unreadNotifications } = studentData
