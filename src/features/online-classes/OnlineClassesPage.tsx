@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Badge, statusVariant } from '@/components/ui/badge'
 import { StatCard } from '@/components/common/StatCard'
 import { formatDate, uid } from '@/lib/utils'
-import type { OnlineClass } from '@/types'
+import type { OnlineClass, AppNotification } from '@/types'
 
 const PLATFORMS = ['Jitsi', 'Zoom', 'Google Meet', 'Microsoft Teams', 'Other'] as const
 
@@ -77,14 +77,36 @@ export function OnlineClassesPage() {
       update('onlineClasses', editing.id, payload)
       toast.success('Session updated.')
     } else {
-      add('onlineClasses', {
+      const newSession: OnlineClass = {
         ...payload,
         id: uid('ocl'),
         sessionId: `ZTC-OC-${String(1000 + onlineClasses.length + 1)}`,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      } as OnlineClass)
-      toast.success('Online class scheduled.')
+      }
+      add('onlineClasses', newSession)
+
+      const enrolledStudentIds = enrollments
+        .filter(e => e.courseId === form.courseId && e.status !== 'Withdrawn')
+        .map(e => e.studentId)
+
+      const course = getCourse(form.courseId)
+
+      enrolledStudentIds.forEach(studentId => {
+        add('notifications', {
+          id: uid('ntf'),
+          title: 'Online Class Scheduled',
+          message: `${form.title} for ${course?.code || 'your course'} is scheduled on ${formatDate(form.scheduledDate)} at ${form.startTime}.`,
+          type: 'info',
+          read: false,
+          userId: studentId,
+          link: '/online-classes',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        } as AppNotification)
+      })
+
+      toast.success(`Online class scheduled. ${enrolledStudentIds.length} student${enrolledStudentIds.length !== 1 ? 's' : ''} notified.`)
     }
     setOpen(false)
   }

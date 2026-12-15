@@ -141,6 +141,8 @@ export function LoginPage() {
             <p className="font-medium text-foreground">Demo Credentials</p>
             <div className="space-y-1">
               <p><span className="font-medium">Super Admin:</span> girma.wolde@ziontech.edu.et / admin123</p>
+              <p><span className="font-medium">Finance Admin:</span> tigist.hailu@ziontech.edu.et / admin123</p>
+              <p><span className="font-medium">Registrar:</span> mulugeta.assefa@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Teacher:</span> solomon.haile@ziontech.edu.et / teacher123</p>
               <p><span className="font-medium">Student:</span> abel.ayalew0@student.ziontech.edu.et / student123</p>
             </div>

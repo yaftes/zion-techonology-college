@@ -77,6 +77,45 @@ export interface Classroom extends BaseEntity {
 export interface FeeStructure extends BaseEntity {
   name: string; programId?: string; amount: number; academicYear: string; semester: string; type: string;
 }
+
+export interface Discount extends BaseEntity {
+  studentId: string
+  type: 'Scholarship' | 'Discount' | 'Waiver'
+  name: string
+  amount: number
+  isPercentage: boolean
+  academicYear: string
+  semester: string
+  reason: string
+  approvedBy: string
+  status: 'Active' | 'Inactive'
+}
+
+export interface Invoice extends BaseEntity {
+  invoiceId: string
+  studentId: string
+  items: { description: string; amount: number }[]
+  totalAmount: number
+  discountAmount: number
+  netAmount: number
+  academicYear: string
+  semester: string
+  dueDate: string
+  status: 'Unpaid' | 'Partial' | 'Paid'
+  paidAmount: number
+  penaltyAmount: number
+}
+
+export interface InstallmentPlan extends BaseEntity {
+  planId: string
+  studentId: string
+  invoiceId: string
+  totalAmount: number
+  installments: { dueDate: string; amount: number; status: 'Pending' | 'Paid' }[]
+  academicYear: string
+  semester: string
+  status: 'Active' | 'Completed' | 'Cancelled'
+}
 export interface Payment extends BaseEntity {
   paymentId: string; studentId: string; feeType: string; amount: number; date: string; method: PaymentMethod; reference: string; status: PaymentStatus; semester: string; academicYear: string;
 }
@@ -84,7 +123,7 @@ export interface Announcement extends BaseEntity {
   title: string; description: string; category: AnnouncementCategory; publishDate: string; audience: Audience; departmentId?: string; author: string;
 }
 export interface AppNotification extends BaseEntity {
-  title: string; message: string; type: 'info' | 'success' | 'warning'; read: boolean; link?: string;
+  title: string; message: string; type: 'info' | 'success' | 'warning'; read: boolean; link?: string; userId?: string;
 }
 export interface Settings {
   collegeName: string; logoText: string; address: string; email: string; phone: string; website: string;
@@ -163,6 +202,7 @@ export interface AppData {
   books: Book[]; borrowRecords: BorrowRecord[];
   materials: CourseMaterial[]; assignments: Assignment[]; submissions: AssignmentSubmission[];
   onlineClasses: OnlineClass[];
+  discounts: Discount[]; invoices: Invoice[]; installmentPlans: InstallmentPlan[];
   students: Student[]; teachers: Teacher[]; admins: Administrator[]; departments: Department[];
   programs: Program[]; courses: Course[]; enrollments: Enrollment[]; attendance: AttendanceRecord[];
   examinations: Examination[]; grades: Grade[]; timetables: TimetableEntry[]; classrooms: Classroom[];

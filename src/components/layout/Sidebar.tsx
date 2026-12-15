@@ -6,7 +6,7 @@ import { useAppStore } from '@/stores/app.store'
 const groups = [
   { label: 'Overview', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/reports', label: 'Reports', icon: BarChart3 },
+    { to: '/reports', label: 'Financial Reports', icon: BarChart3 },
     { to: '/announcements', label: 'Announcements', icon: Megaphone },
   ]},
   { label: 'People', items: [

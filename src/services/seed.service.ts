@@ -1,4 +1,4 @@
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice } from '@/types'
 
 const id = (p: string, n: number) => `${p}-${String(n).padStart(4,'0')}`
 const now = '2026-09-01T08:00:00.000Z'
@@ -229,11 +229,13 @@ export function createSeedData(): AppData {
   ]
 
   const fees: FeeStructure[] = [
-    { id:id('fee',1), name:'Tuition Fee - Degree', amount:18500, academicYear:'2026/2027', semester:'Semester I', type:'Tuition', createdAt:now, updatedAt:now },
-    { id:id('fee',2), name:'Tuition Fee - Diploma', amount:12500, academicYear:'2026/2027', semester:'Semester I', type:'Tuition', createdAt:now, updatedAt:now },
     { id:id('fee',3), name:'Registration Fee', amount:1500, academicYear:'2026/2027', semester:'Semester I', type:'Registration', createdAt:now, updatedAt:now },
     { id:id('fee',4), name:'Laboratory Fee', amount:2000, academicYear:'2026/2027', semester:'Semester I', type:'Laboratory', createdAt:now, updatedAt:now },
     { id:id('fee',5), name:'Library & ICT Fee', amount:800, academicYear:'2026/2027', semester:'Semester I', type:'Other', createdAt:now, updatedAt:now },
+    ...programs.map((prg, i) => ({
+      id:id('fee',10+i), name:`Tuition Fee - ${prg.name}`, programId:prg.id,
+      amount: prg.level === 'Diploma' ? 12500 : 18500, academicYear:'2026/2027', semester:'Semester I', type:'Tuition', createdAt:now, updatedAt:now,
+    })),
   ]
 
   const payments: Payment[] = []
@@ -252,6 +254,31 @@ export function createSeedData(): AppData {
     })
     p++
   }
+
+  const discounts: Discount[] = [
+    { id:id('dis',1), studentId:id('stu',1), type:'Scholarship', name:'Merit Scholarship', amount:50, isPercentage:true, academicYear:'2026/2027', semester:'Semester I', reason:'Top entrance examination scores', approvedBy:'Registrar Office', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('dis',2), studentId:id('stu',2), type:'Scholarship', name:'Need-Based Scholarship', amount:8000, isPercentage:false, academicYear:'2026/2027', semester:'Semester I', reason:'Verified financial hardship', approvedBy:'Finance Office', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('dis',3), studentId:id('stu',3), type:'Discount', name:'Sibling Discount', amount:15, isPercentage:true, academicYear:'2026/2027', semester:'Semester I', reason:'Two siblings enrolled concurrently', approvedBy:'Finance Office', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('dis',4), studentId:id('stu',4), type:'Waiver', name:'Library Fee Waiver', amount:800, isPercentage:false, academicYear:'2026/2027', semester:'Semester I', reason:'Student library assistant', approvedBy:'Finance Office', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('dis',5), studentId:id('stu',5), type:'Scholarship', name:'Regional Excellence Scholarship', amount:25, isPercentage:true, academicYear:'2026/2027', semester:'Semester I', reason:'Regional examination topper', approvedBy:'Registrar Office', status:'Active', createdAt:now, updatedAt:now },
+    { id:id('dis',6), studentId:id('stu',6), type:'Discount', name:'Early Registration Discount', amount:2000, isPercentage:false, academicYear:'2026/2027', semester:'Semester I', reason:'Registration paid before deadline', approvedBy:'Finance Office', status:'Inactive', createdAt:now, updatedAt:now },
+  ]
+
+  const confirmedPaymentTotal = (studentId: string) => payments.filter(p => p.studentId === studentId && p.status !== 'Pending').reduce((s, p) => s + p.amount, 0)
+  const invoices: Invoice[] = students.slice(0, 10).map((stu, idx) => {
+    const applicableFees = fees.filter(f => !f.programId || f.programId === stu.programId)
+    const items = applicableFees.map(f => ({ description: f.name, amount: f.amount }))
+    const totalAmount = items.reduce((s, i) => s + i.amount, 0)
+    const discountAmount = discounts.filter(d => d.studentId === stu.id && d.status === 'Active')
+      .reduce((s, d) => s + (d.isPercentage ? Math.round(totalAmount * d.amount / 100) : d.amount), 0)
+    const netAmount = Math.max(0, totalAmount - discountAmount)
+    const paidAmount = Math.min(confirmedPaymentTotal(stu.id), netAmount)
+    const dueDate = idx % 3 === 0 ? '2026-10-30' : '2026-11-30'
+    const overdueDays = Math.max(0, Math.floor((Date.now() - new Date(dueDate).getTime()) / (1000 * 60 * 60 * 24)))
+    const penaltyAmount = paidAmount >= netAmount ? 0 : overdueDays * 10
+    const status: Invoice['status'] = paidAmount >= netAmount ? 'Paid' : paidAmount > 0 ? 'Partial' : 'Unpaid'
+    return { id:id('inv',idx+1), invoiceId:`ZTC-INV-${1001+idx}`, studentId: stu.id, items, totalAmount, discountAmount, netAmount, academicYear:'2026/2027', semester:'Semester I', dueDate, status, paidAmount, penaltyAmount, createdAt:now, updatedAt:now }
+  })
 
   const announcements: Announcement[] = [
     { id:id('ann',1), title:'Registration Open for 2026/2027 Semester I', description:'Registration for Semester I of the 2026/2027 academic year is now open. All students must complete registration by September 20, 2026.', category:'Academic', publishDate:'2026-09-01', audience:'Students', author:'Registrar Office', createdAt:now, updatedAt:now },
@@ -292,5 +319,5 @@ export function createSeedData(): AppData {
     { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
   ]
 
-  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, materials: [], assignments: [], submissions: [], onlineClasses: [], settings }
+  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], settings }
 }
