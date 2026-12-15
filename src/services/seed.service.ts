@@ -1,4 +1,4 @@
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice, AdmissionApplication, StudentDocument, StudentTransfer } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord } from '@/types'
 
 const id = (p: string, n: number) => `${p}-${String(n).padStart(4,'0')}`
 const now = '2026-09-01T08:00:00.000Z'
@@ -35,6 +35,8 @@ export function createSeedData(): AppData {
       { grade: 'F', min: 0, max: 44, points: 0.0 },
     ],
     attendanceRules: { lateThresholdMinutes: 15, minimumAttendancePercent: 75 },
+    finance: { penaltyPerDay: 10, currency: 'ETB' },
+    permissions: {},
     appearance: { theme: 'light', sidebarCollapsed: false },
     currentRole: 'Super Administrator',
     libraryIncidentsSeen: 0,
@@ -91,6 +93,7 @@ export function createSeedData(): AppData {
     { id:id('adm',3), adminId:'ZTC-A-1003', fullName:'Ato Mulugeta Assefa Demeke', email:'mulugeta.assefa@ziontech.edu.et', phone:phone(3), position:'Registrar Head', role:'Registrar', departmentId:undefined, employmentDate:'2017-09-15', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',4), adminId:'ZTC-A-1004', fullName:'W/ro Tigist Hailu Kebede', email:'tigist.hailu@ziontech.edu.et', phone:phone(4), position:'Finance Manager', role:'Finance Administrator', departmentId:id('dep',4), employmentDate:'2018-03-20', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',5), adminId:'ZTC-A-1005', fullName:'Ato Kirubel Tadesse Yilma', email:'kirubel.tadesse@ziontech.edu.et', phone:phone(5), position:'IT Department Head', role:'Department Head', departmentId:id('dep',2), employmentDate:'2019-11-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
+    { id:id('adm',6), adminId:'ZTC-A-1006', fullName:'W/ro Aster Tesfaye Gebre', email:'aster.tesfaye@ziontech.edu.et', phone:phone(6), position:'HR & Institution Administrator', role:'Institution Administrator', departmentId:undefined, employmentDate:'2015-04-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
   ]
 
   const students: Student[] = Array.from({length: 50}, (_, i) => {
@@ -316,6 +319,31 @@ export function createSeedData(): AppData {
     { id:id('trf',2), studentId:id('stu',8), fromProgramId:id('prg',6), toProgramId:id('prg',5), reason:'Moved from Marketing diploma to Business Administration degree.', date:'2026-10-22', status:'Completed', createdAt:now, updatedAt:now },
   ]
 
+  const staffQualifications: StaffQualification[] = [
+    { id:id('sq',1), staffId:id('tch',1), staffType:'Teacher', degree:'MSc', field:'Computer Science', institution:'Addis Ababa University', completionYear:'2016', createdAt:now, updatedAt:now },
+    { id:id('sq',2), staffId:id('tch',1), staffType:'Teacher', degree:'BSc', field:'Software Engineering', institution:'Jimma University', completionYear:'2013', createdAt:now, updatedAt:now },
+    { id:id('sq',3), staffId:id('tch',3), staffType:'Teacher', degree:'MSc', field:'Information Systems', institution:'Bahir Dar University', completionYear:'2018', createdAt:now, updatedAt:now },
+    { id:id('sq',4), staffId:id('tch',5), staffType:'Teacher', degree:'MBA', field:'Business Administration', institution:'Addis Ababa University', completionYear:'2017', createdAt:now, updatedAt:now },
+    { id:id('sq',5), staffId:id('tch',7), staffType:'Teacher', degree:'MSc', field:'Accounting & Finance', institution:'Hawassa University', completionYear:'2019', createdAt:now, updatedAt:now },
+    { id:id('sq',6), staffId:id('tch',9), staffType:'Teacher', degree:'MSc', field:'Electrical Engineering', institution:'Adama Science & Technology University', completionYear:'2015', createdAt:now, updatedAt:now },
+    { id:id('sq',7), staffId:id('adm',2), staffType:'Administrator', degree:'MA', field:'Educational Leadership', institution:'Addis Ababa University', completionYear:'2014', createdAt:now, updatedAt:now },
+    { id:id('sq',8), staffId:id('adm',6), staffType:'Administrator', degree:'MA', field:'Human Resource Management', institution:'Unity University', completionYear:'2012', createdAt:now, updatedAt:now },
+  ]
+
+  const staffAttendanceSeed: { staffId: string; staffType: 'Teacher' | 'Administrator' }[] = [
+    ...teachers.slice(0, 8).map(t => ({ staffId: t.id, staffType: 'Teacher' as const })),
+    ...admins.map(a => ({ staffId: a.id, staffType: 'Administrator' as const })),
+  ]
+  const staffAttendanceDates = ['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30']
+  const staffAttendance: StaffAttendanceRecord[] = []
+  let sa = 1
+  staffAttendanceDates.forEach((date, di) => {
+    staffAttendanceSeed.forEach((staff, si) => {
+      const status: StaffAttendanceRecord['status'] = (di + si) % 11 === 0 ? 'Absent' : (di + si) % 7 === 0 ? 'Late' : (di + si) % 13 === 0 ? 'Leave' : 'Present'
+      staffAttendance.push({ id:id('sa',sa++), date, staffId: staff.staffId, staffType: staff.staffType, status, note: status === 'Absent' ? 'Notified absence' : undefined, createdAt: now, updatedAt: now })
+    })
+  })
+
   const announcements: Announcement[] = [
     { id:id('ann',1), title:'Registration Open for 2026/2027 Semester I', description:'Registration for Semester I of the 2026/2027 academic year is now open. All students must complete registration by September 20, 2026.', category:'Academic', publishDate:'2026-09-01', audience:'Students', author:'Registrar Office', createdAt:now, updatedAt:now },
     { id:id('ann',2), title:'Midterm Examination Schedule Published', description:'The midterm examination schedule for all departments has been published. Please check your department notice board and the timetable section.', category:'Examination', publishDate:'2026-10-25', audience:'Everyone', author:'Academic Dean', createdAt:now, updatedAt:now },
@@ -355,5 +383,5 @@ export function createSeedData(): AppData {
     { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
   ]
 
-  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, admissions, studentDocuments, transfers, materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], settings }
+  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, admissions, studentDocuments, transfers, staffQualifications, staffAttendance, materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], settings }
 }

@@ -8,9 +8,11 @@ import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { downloadJSON } from '@/lib/utils'
+import { useNavigate } from 'react-router-dom'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
 
 export function SettingsPage() {
+  const navigate = useNavigate()
   const { settings, updateSettings, resetDemo, clearAll, importData } = useAppStore()
   const [form, setForm] = useState(settings)
   const [confirm, setConfirm] = useState<'reset'|'clear'|null>(null)
@@ -67,12 +69,39 @@ export function SettingsPage() {
             <div>
               <Label>Grading Scale</Label>
               <div className="mt-2 rounded-lg border border-border overflow-hidden">
-                <table className="w-full text-sm"><thead><tr className="bg-muted/40 border-b border-border text-left text-muted-foreground"><th className="px-3 py-2">Grade</th><th className="px-3 py-2">Min %</th><th className="px-3 py-2">Max %</th><th className="px-3 py-2">Points</th></tr></thead>
-                  <tbody>{form.gradingScale.map(g=><tr key={g.grade} className="border-b border-border/60 last:border-0"><td className="px-3 py-2 font-medium">{g.grade}</td><td className="px-3 py-2">{g.min}</td><td className="px-3 py-2">{g.max}</td><td className="px-3 py-2">{g.points.toFixed(2)}</td></tr>)}</tbody>
+                <table className="w-full text-sm"><thead><tr className="bg-muted/40 border-b border-border text-left text-muted-foreground"><th className="px-2 py-2">Grade</th><th className="px-2 py-2">Min %</th><th className="px-2 py-2">Max %</th><th className="px-2 py-2">Points</th><th className="px-2 py-2"></th></tr></thead>
+                  <tbody>{form.gradingScale.map((g, gi)=><tr key={gi} className="border-b border-border/60 last:border-0">
+                    <td className="px-2 py-1.5"><Input value={g.grade} onChange={e=>setForm({...form, gradingScale: form.gradingScale.map((x,xi)=>xi===gi?{...x,grade:e.target.value}:x)})} className="h-8 w-16" /></td>
+                    <td className="px-2 py-1.5"><Input type="number" value={g.min} onChange={e=>setForm({...form, gradingScale: form.gradingScale.map((x,xi)=>xi===gi?{...x,min:Number(e.target.value)}:x)})} className="h-8 w-16" /></td>
+                    <td className="px-2 py-1.5"><Input type="number" value={g.max} onChange={e=>setForm({...form, gradingScale: form.gradingScale.map((x,xi)=>xi===gi?{...x,max:Number(e.target.value)}:x)})} className="h-8 w-16" /></td>
+                    <td className="px-2 py-1.5"><Input type="number" step="0.25" value={g.points} onChange={e=>setForm({...form, gradingScale: form.gradingScale.map((x,xi)=>xi===gi?{...x,points:Number(e.target.value)}:x)})} className="h-8 w-20" /></td>
+                    <td className="px-2 py-1.5"><Button type="button" size="sm" variant="outline" onClick={()=>setForm({...form, gradingScale: form.gradingScale.filter((_,xi)=>xi!==gi)})}>Remove</Button></td>
+                  </tr>)}</tbody>
                 </table>
               </div>
+              <Button type="button" size="sm" variant="outline" className="mt-2" onClick={()=>setForm({...form, gradingScale: [...form.gradingScale, { grade:'', min:0, max:0, points:0 }]})}>Add Grade Row</Button>
             </div>
             <Button onClick={save}>Save Academic Settings</Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Financial Settings</CardTitle><CardDescription>Institution-wide finance configuration used by the finance module.</CardDescription></CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><Label>Currency Code</Label><Input value={form.finance?.currency ?? 'ETB'} onChange={e=>setForm({...form, finance: { penaltyPerDay: form.finance?.penaltyPerDay ?? 10, currency: e.target.value }})} /></div>
+              <div><Label>Overdue Penalty per Day</Label><Input type="number" min={0} value={form.finance?.penaltyPerDay ?? 10} onChange={e=>setForm({...form, finance: { currency: form.finance?.currency ?? 'ETB', penaltyPerDay: Number(e.target.value) }})} /></div>
+            </div>
+            <p className="text-sm text-muted-foreground">The daily penalty applies when invoices pass their due date and is used by penalty calculation and invoice generation.</p>
+            <Button onClick={save}>Save Financial Settings</Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Staff Permissions</CardTitle><CardDescription>Role-based module access for staff accounts.</CardDescription></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">Module permissions per staff role are configured in the HR &amp; Staff office, including role access overrides and the permission matrix.</p>
+            <Button variant="outline" onClick={()=>navigate('/hr')}>Open HR &amp; Staff Permissions</Button>
           </CardContent>
         </Card>
 

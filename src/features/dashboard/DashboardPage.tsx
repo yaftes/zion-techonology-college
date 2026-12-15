@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp, Bell, ClipboardList, UserPlus, FileText, ArrowLeftRight, FileCheck2, ClipboardCheck } from 'lucide-react'
+import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp, Bell, ClipboardList, UserPlus, FileText, ArrowLeftRight, FileCheck2, ClipboardCheck, Briefcase } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area, Legend } from 'recharts'
 import { formatCurrency, formatDate, percent } from '@/lib/utils'
 import { Badge, statusVariant } from '@/components/ui/badge'
@@ -13,12 +13,13 @@ import { Badge, statusVariant } from '@/components/ui/badge'
 const COLORS = ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#dc2626', '#0891b2']
 
 export function DashboardPage() {
-  const { students, teachers, courses, departments, programs, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, admissions, transfers, studentDocuments, fees, discounts, invoices, settings } = useAppStore()
+  const { students, teachers, admins, courses, departments, programs, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, admissions, transfers, studentDocuments, fees, discounts, invoices, staffAttendance, settings } = useAppStore()
 
   const session = settings.currentSession
   const isStudent = session?.role === 'Student'
   const isTeacher = session?.role === 'Teacher'
   const isRegistrar = session?.role === 'Registrar'
+  const isHR = session?.role === 'Institution Administrator'
   const navigate = useNavigate()
 
   const getDept = (id: string) => departments.find(d => d.id === id)?.name || '—'
@@ -85,7 +86,7 @@ export function DashboardPage() {
   }, [isTeacher, session, courses, enrollments, students, timetables, examinations, attendance, grades])
 
   const adminStats = useMemo(() => {
-    if (isStudent || isTeacher || isRegistrar) return null
+    if (isStudent || isTeacher || isRegistrar || isHR) return null
     const today = '2026-10-31'
     const todayAtt = attendance.filter(a => a.date === today)
     const present = todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length
@@ -553,6 +554,212 @@ export function DashboardPage() {
     return { recentStudents, pendingAdmissions, activeEnrollments, activities }
   }, [isRegistrar, students, admissions, enrollments, transfers, studentDocuments, programs, departments])
 
+  const hrData = useMemo(() => {
+    if (!isHR) return null
+
+    const allStaff = [
+      ...teachers.map(t => ({ id: t.id, type: 'Teacher' as const, name: `${t.firstName} ${t.lastName}`, deptId: t.departmentId, employmentDate: t.employmentDate, status: t.status, createdAt: t.createdAt })),
+      ...admins.map(a => ({ id: a.id, type: 'Administrator' as const, name: a.fullName, deptId: a.departmentId, employmentDate: a.employmentDate, status: a.status, createdAt: a.createdAt })),
+    ]
+
+    const totalEmployees = allStaff.length
+    const activeEmployees = allStaff.filter(s => s.status === 'Active').length
+    const onLeave = allStaff.filter(s => s.status === 'On Leave').length
+    const inactive = allStaff.filter(s => s.status === 'Inactive').length
+
+    // "New employees" = hired within the last 12 months relative to latest hire date
+    const latestHire = allStaff.reduce((m, s) => (s.employmentDate > m ? s.employmentDate : m), '0000-00-00')
+    const newCutoff = new Date(new Date(latestHire).getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const newEmployees = allStaff.filter(s => s.employmentDate >= newCutoff)
+
+    const totalTeachers = teachers.length
+    const activeTeachers = teachers.filter(t => t.status === 'Active').length
+
+    // Department breakdown: teacher count per dept
+    const deptBreakdown = departments.map(d => ({
+      dept: d.name, teachers: teachers.filter(t => t.departmentId === d.id).length,
+      active: teachers.filter(t => t.departmentId === d.id && t.status === 'Active').length,
+    })).filter(r => r.teachers > 0).sort((a, b) => b.teachers - a.teachers)
+
+    // Teacher attendance from staffAttendance records
+    const teacherAttendance = staffAttendance.filter(a => a.staffType === 'Teacher')
+    const latestAttDate = teacherAttendance.reduce((m, a) => (a.date > m ? a.date : m), '')
+    const latestDateRecords = teacherAttendance.filter(a => a.date === latestAttDate)
+    const attPresent = latestDateRecords.filter(a => a.status === 'Present' || a.status === 'Late').length
+    const attAbsent = latestDateRecords.filter(a => a.status === 'Absent').length
+    const attLeave = latestDateRecords.filter(a => a.status === 'Leave').length
+    const attRate = latestDateRecords.length ? percent(attPresent, latestDateRecords.length) : 0
+
+    // Last 7 days attendance rate chart
+    const dates = [...new Set(teacherAttendance.map(a => a.date))].sort().slice(-7)
+    const attendanceTrend = dates.map(date => {
+      const recs = teacherAttendance.filter(a => a.date === date)
+      const present = recs.filter(a => a.status === 'Present' || a.status === 'Late').length
+      return { date: date.slice(5), rate: recs.length ? percent(present, recs.length) : 0, present, total: recs.length }
+    })
+
+    // Recent staff registrations (new hires sorted by createdAt desc)
+    const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 6)
+
+    return { allStaff, totalEmployees, activeEmployees, onLeave, inactive, newEmployees, totalTeachers, activeTeachers, deptBreakdown, latestAttDate, attPresent, attAbsent, attLeave, attRate, latestDateRecords, attendanceTrend, recentHires }
+  }, [isHR, teachers, admins, departments, staffAttendance])
+
+  if (isHR && hrData) {
+    const { totalEmployees, activeEmployees, onLeave, newEmployees, totalTeachers, activeTeachers, deptBreakdown, latestAttDate, attPresent, attAbsent, attLeave, attRate, attendanceTrend, recentHires } = hrData
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="HR Dashboard"
+          description="Employee overview, teacher statistics, department staffing, and teacher attendance."
+          breadcrumbs={[{ label: 'Home' }, { label: 'HR Dashboard' }]}
+          action={<Button onClick={() => navigate('/hr')}><Users size={16} />Open HR Office</Button>}
+        />
+
+        {/* Summary Cards */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Total Employees" value={totalEmployees} icon={Users} tone="blue" />
+          <StatCard title="Active Employees" value={activeEmployees} icon={Users} tone="green" />
+          <StatCard title="On Leave" value={onLeave} icon={CalendarCheck} tone="amber" />
+          <StatCard title="New Employees (12 mo.)" value={newEmployees.length} icon={UserPlus} tone="violet" />
+        </div>
+
+        {/* Teacher Stats + Dept Breakdown */}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <StatCard title="Total Teachers" value={totalTeachers} icon={GraduationCap} tone="blue" />
+          <StatCard title="Active Teachers" value={activeTeachers} icon={GraduationCap} tone="green" />
+          <StatCard title="Departments with Teachers" value={deptBreakdown.length} icon={Building2} tone="violet" />
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          {/* Teacher Attendance Today */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Teacher Attendance</CardTitle>
+              <CardDescription>{latestAttDate ? `Latest recorded: ${formatDate(latestAttDate)}` : 'No attendance recorded yet'}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {latestAttDate ? (
+                <>
+                  <div className="grid grid-cols-3 gap-3 text-sm">
+                    <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/20 p-3 text-center">
+                      <p className="text-xs text-muted-foreground">Present / Late</p>
+                      <p className="text-2xl font-semibold text-emerald-600">{attPresent}</p>
+                    </div>
+                    <div className="rounded-lg bg-red-50 dark:bg-red-950/20 p-3 text-center">
+                      <p className="text-xs text-muted-foreground">Absent</p>
+                      <p className="text-2xl font-semibold text-red-600">{attAbsent}</p>
+                    </div>
+                    <div className="rounded-lg bg-amber-50 dark:bg-amber-950/20 p-3 text-center">
+                      <p className="text-xs text-muted-foreground">On Leave</p>
+                      <p className="text-2xl font-semibold text-amber-600">{attLeave}</p>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-1 flex justify-between text-xs text-muted-foreground"><span>Attendance rate</span><span className="font-medium text-foreground">{attRate}%</span></div>
+                    <div className="h-2.5 overflow-hidden rounded-full bg-muted">
+                      <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${attRate}%` }} />
+                    </div>
+                  </div>
+                  {attendanceTrend.length > 1 && (
+                    <div className="h-40">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={attendanceTrend} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                          <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                          <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+                          <Tooltip formatter={(v) => `${Number(v)}%`} />
+                          <Area type="monotone" dataKey="rate" stroke="#10b981" fill="#10b981" fillOpacity={0.15} name="Attendance %" />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="py-8 text-center text-sm text-muted-foreground">
+                  No staff attendance recorded yet. Use <button onClick={() => navigate('/hr')} className="text-blue-600 underline">HR &amp; Staff → Staff Attendance</button> to start.
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Active Department Teacher Counts */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Active Teachers per Department</CardTitle>
+              <CardDescription>Current teacher headcount across active departments.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {deptBreakdown.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">No departments with teachers yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {deptBreakdown.map(d => (
+                    <div key={d.dept}>
+                      <div className="mb-1 flex items-center justify-between text-sm">
+                        <span className="font-medium truncate pr-2">{d.dept}</span>
+                        <span className="text-muted-foreground shrink-0">{d.active} / {d.teachers}</span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${d.teachers ? percent(d.active, d.teachers) : 0}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          {/* Recent / New Hires */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Staff</CardTitle>
+              <CardDescription>Latest registered teachers and administrators.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {recentHires.map(s => (
+                  <div key={s.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                    <div>
+                      <p className="text-sm font-medium">{s.name}</p>
+                      <p className="text-xs text-muted-foreground">{s.type} · {getDept(s.deptId || '')} · hired {formatDate(s.employmentDate)}</p>
+                    </div>
+                    <Badge variant={statusVariant(s.status)}>{s.status}</Badge>
+                  </div>
+                ))}
+                {recentHires.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No staff registered yet.</p>}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* New Employees This Year */}
+          <Card>
+            <CardHeader>
+              <CardTitle>New Employees (last 12 months)</CardTitle>
+              <CardDescription>Staff hired within the past 12 months.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {newEmployees.slice(0, 6).map(s => (
+                  <div key={s.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                    <div>
+                      <p className="text-sm font-medium">{s.name}</p>
+                      <p className="text-xs text-muted-foreground">{s.type} · {getDept(s.deptId || '')} · {formatDate(s.employmentDate)}</p>
+                    </div>
+                    <Badge variant={statusVariant(s.status)}>{s.status}</Badge>
+                  </div>
+                ))}
+                {newEmployees.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No new hires in the last 12 months.</p>}
+                {newEmployees.length > 6 && <p className="pt-2 text-center text-xs text-muted-foreground">+{newEmployees.length - 6} more</p>}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
   if (isRegistrar && registrarData) {
     const { recentStudents, pendingAdmissions, activeEnrollments, activities } = registrarData
     const activityIcons: Record<string, { icon: typeof UserPlus; className: string }> = {

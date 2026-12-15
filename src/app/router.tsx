@@ -25,6 +25,7 @@ import { LMSPage } from '@/features/lms/LMSPage'
 import { AssignmentsPage } from '@/features/assignments/AssignmentsPage'
 import { OnlineClassesPage } from '@/features/online-classes/OnlineClassesPage'
 import { RegistrarPage } from '@/features/registrar/RegistrarPage'
+import { HRPage } from '@/features/hr/HRPage'
 
 export const router = createBrowserRouter([
   {
@@ -62,6 +63,7 @@ export const router = createBrowserRouter([
       { path: 'assignments', element: <AssignmentsPage /> },
       { path: 'online-classes', element: <OnlineClassesPage /> },
       { path: 'registrar', element: <RegistrarPage /> },
+      { path: 'hr', element: <HRPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

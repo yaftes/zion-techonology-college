@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video, UserPlus } from 'lucide-react'
+import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video, UserPlus, Briefcase } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { effectiveAccess } from '@/lib/permissions'
 import { useAppStore } from '@/stores/app.store'
 
 const groups = [
@@ -33,20 +34,10 @@ const groups = [
   { label: 'Operations', items: [
     { to: '/registrar', label: 'Registrar Office', icon: UserPlus },
     { to: '/finance', label: 'Finance & Payments', icon: Wallet },
+    { to: '/hr', label: 'HR & Staff', icon: Briefcase },
     { to: '/settings', label: 'Settings', icon: Settings },
   ]},
 ]
-
-const roleAccess: Record<string, string[]> = {
-  'Super Administrator': ['*'],
-  'Academic Administrator': ['/', '/reports', '/registrar', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
-  'Registrar': ['/', '/registrar', '/announcements', '/students', '/settings'],
-  'Finance Administrator': ['/', '/reports', '/announcements', '/students', '/finance', '/settings'],
-  'Department Head': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
-  'Teacher': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/lms', '/assignments', '/online-classes'],
-  'Student': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library', '/lms', '/assignments', '/online-classes'],
-  'Parent': ['/', '/announcements'],
-}
 
 export function Sidebar() {
   const collapsed = useAppStore(s => s.settings.appearance.sidebarCollapsed)
@@ -54,7 +45,7 @@ export function Sidebar() {
   const settings = useAppStore(s => s.settings)
 
   const role = settings.currentSession?.role || settings.currentRole
-  const allowed = roleAccess[role] || []
+  const allowed = effectiveAccess(role, settings.permissions)
   const canSee = (to: string) => allowed.includes('*') || allowed.includes(to)
 
   return (

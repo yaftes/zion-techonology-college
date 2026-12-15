@@ -11,6 +11,7 @@ export type Audience = 'Everyone' | 'Students' | 'Teachers' | 'Administrators' |
 
 export type UserRole =
   | 'Super Administrator'
+  | 'Institution Administrator'
   | 'Academic Administrator'
   | 'Registrar'
   | 'Finance Administrator'
@@ -43,7 +44,7 @@ export interface Teacher extends BaseEntity {
 }
 export interface Administrator extends BaseEntity {
   adminId: string; fullName: string; photo?: string; email: string; phone: string; position: string; password: string;
-  role: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
+  role: 'Super Administrator' | 'Institution Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
   departmentId?: string; employmentDate: string; status: EmploymentStatus;
 }
 export interface Department extends BaseEntity {
@@ -132,6 +133,8 @@ export interface Settings {
   academicYear: string; semester: string;
   gradingScale: { grade: string; min: number; max: number; points: number }[];
   attendanceRules: { lateThresholdMinutes: number; minimumAttendancePercent: number };
+  finance?: { penaltyPerDay: number; currency: string };
+  permissions?: Record<string, string[]>;
   appearance: { theme: 'light' | 'dark'; sidebarCollapsed: boolean };
   currentRole: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
   libraryIncidentsSeen: number;
@@ -232,8 +235,28 @@ export interface StudentTransfer extends BaseEntity {
   status: 'Completed'
 }
 
+export type StaffAttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Leave'
+
+export interface StaffQualification extends BaseEntity {
+  staffId: string
+  staffType: 'Teacher' | 'Administrator'
+  degree: string
+  field: string
+  institution: string
+  completionYear: string
+}
+
+export interface StaffAttendanceRecord extends BaseEntity {
+  date: string
+  staffId: string
+  staffType: 'Teacher' | 'Administrator'
+  status: StaffAttendanceStatus
+  note?: string
+}
+
 export interface AppData {
   admissions: AdmissionApplication[]; studentDocuments: StudentDocument[]; transfers: StudentTransfer[];
+  staffQualifications: StaffQualification[]; staffAttendance: StaffAttendanceRecord[];
   books: Book[]; borrowRecords: BorrowRecord[];
   materials: CourseMaterial[]; assignments: Assignment[]; submissions: AssignmentSubmission[];
   onlineClasses: OnlineClass[];

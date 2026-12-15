@@ -1,0 +1,500 @@
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Plus, Pencil, Trash2, Users, GraduationCap, Shield, CalendarCheck, Award, Building2, FileText, FileSpreadsheet, Download, Printer } from 'lucide-react'
+import { toast } from 'sonner'
+import { useAppStore } from '@/stores/app.store'
+import { PageHeader } from '@/components/common/PageHeader'
+import { DataTable } from '@/components/common/DataTable'
+import { StatCard } from '@/components/common/StatCard'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge, statusVariant } from '@/components/ui/badge'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import { formatDate, uid, downloadCSV, downloadExcel, printReportPDF, percent } from '@/lib/utils'
+import { MODULES, MANAGED_ROLES, DEFAULT_ROLE_ACCESS, effectiveAccess } from '@/lib/permissions'
+import type { Teacher, Administrator, Department, StaffQualification, StaffAttendanceRecord } from '@/types'
+
+const ADMIN_ROLES = ['Super Administrator', 'Institution Administrator', 'Academic Administrator', 'Registrar', 'Finance Administrator', 'Department Head'] as const
+const emptyTeacher = { firstName: '', middleName: '', lastName: '', gender: 'Male', dateOfBirth: '', email: '', phone: '', address: '', departmentId: '', specialization: '', qualification: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active', password: 'teacher123' }
+const emptyAdmin = { fullName: '', email: '', phone: '', position: '', role: 'Institution Administrator', departmentId: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active', password: 'admin123' }
+const emptyQualification = { staffId: '', staffType: 'Teacher', degree: '', field: '', institution: '', completionYear: '' }
+const emptyDepartment = { code: '', name: '', description: '', headTeacherId: '', status: 'Active' }
+
+type StaffRow = {
+  id: string; collection: 'teachers' | 'admins'; type: 'Teacher' | 'Administrator'; badgeId: string; name: string; email: string;
+  departmentId?: string; detail: string; qualification: string; employmentDate: string; status: string;
+}
+
+export function HRPage() {
+  const navigate = useNavigate()
+  const { teachers, admins, students, departments, staffQualifications, staffAttendance, settings, add, update, remove, updateSettings } = useAppStore()
+
+  const [tab, setTab] = useState<'overview' | 'staff' | 'qualifications' | 'attendance' | 'departments' | 'permissions' | 'reports'>('overview')
+  const [staffOpen, setStaffOpen] = useState(false)
+  const [editingStaff, setEditingStaff] = useState<StaffRow | null>(null)
+  const [teacherForm, setTeacherForm] = useState<any>(emptyTeacher)
+  const [adminForm, setAdminForm] = useState<any>(emptyAdmin)
+  const [staffType, setStaffType] = useState<'Teacher' | 'Administrator'>('Teacher')
+  const [confirmStaff, setConfirmStaff] = useState<StaffRow | null>(null)
+  const [qualOpen, setQualOpen] = useState(false)
+  const [editingQual, setEditingQual] = useState<StaffQualification | null>(null)
+  const [qualForm, setQualForm] = useState<any>(emptyQualification)
+  const [deptOpen, setDeptOpen] = useState(false)
+  const [editingDept, setEditingDept] = useState<Department | null>(null)
+  const [deptForm, setDeptForm] = useState<any>(emptyDepartment)
+  const [attendanceDate, setAttendanceDate] = useState(staffAttendance.reduce((m, a) => (a.date > m ? a.date : m), ''))
+  const [attendanceDraft, setAttendanceDraft] = useState<Record<string, string>>({})
+  const [permissionRole, setPermissionRole] = useState<string>('Registrar')
+
+  const deptName = (id?: string) => departments.find(d => d.id === id)?.name || '—'
+  const staffName = (id: string, type: 'Teacher' | 'Administrator') => {
+    if (type === 'Teacher') { const t = teachers.find(x => x.id === id); return t ? `${t.firstName} ${t.lastName}` : '—' }
+    return admins.find(x => x.id === id)?.fullName || '—'
+  }
+
+  const staffRows: StaffRow[] = useMemo(() => [
+    ...teachers.map<StaffRow>(t => ({ id: t.id, collection: 'teachers', type: 'Teacher', badgeId: t.teacherId, name: `${t.firstName} ${t.middleName} ${t.lastName}`, email: t.email, departmentId: t.departmentId, detail: t.specialization, qualification: t.qualification, employmentDate: t.employmentDate, status: t.status })),
+    ...admins.map<StaffRow>(a => ({ id: a.id, collection: 'admins', type: 'Administrator', badgeId: a.adminId, name: a.fullName, email: a.email, departmentId: a.departmentId, detail: a.position, qualification: staffQualifications.find(q => q.staffId === a.id)?.degree ? `${staffQualifications.find(q => q.staffId === a.id)?.degree} ${staffQualifications.find(q => q.staffId === a.id)?.field}` : '—', employmentDate: a.employmentDate, status: a.status })),
+  ], [teachers, admins, staffQualifications])
+
+  const latestDateRecords = useMemo(() => staffAttendance.filter(a => a.date === attendanceDate), [staffAttendance, attendanceDate])
+  const attendanceRateAll = useMemo(() => {
+    if (!staffAttendance.length) return 0
+    const favorable = staffAttendance.filter(a => a.status === 'Present' || a.status === 'Late').length
+    return percent(favorable, staffAttendance.length)
+  }, [staffAttendance])
+
+  const openStaffDialog = (row?: StaffRow, type?: 'Teacher' | 'Administrator') => {
+    const nextType = row ? row.type : (type || 'Teacher')
+    setStaffType(nextType)
+    setEditingStaff(row || null)
+    if (nextType === 'Teacher') {
+      const t = row ? teachers.find(x => x.id === row.id) : undefined
+      setTeacherForm(t ? { ...emptyTeacher, ...t } : { ...emptyTeacher, departmentId: departments[0]?.id || '' })
+    } else {
+      const a = row ? admins.find(x => x.id === row.id) : undefined
+      setAdminForm(a ? { ...emptyAdmin, ...a, departmentId: a.departmentId || '' } : { ...emptyAdmin })
+    }
+    setStaffOpen(true)
+  }
+
+  const submitStaff = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (staffType === 'Teacher') {
+      if (!teacherForm.firstName || !teacherForm.lastName || !teacherForm.email || !teacherForm.departmentId) { toast.error('Name, email and department are required.'); return }
+      if (editingStaff) { update('teachers', editingStaff.id, teacherForm); toast.success('Teacher profile updated.') }
+      else {
+        const teacher: Teacher = { ...teacherForm, id: uid('tch'), teacherId: `ZTC-T-${1001 + teachers.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+        add('teachers', teacher)
+        toast.success(`Teacher registered with ID ${teacher.teacherId}.`)
+      }
+    } else {
+      if (!adminForm.fullName || !adminForm.email || !adminForm.position) { toast.error('Full name, email and position are required.'); return }
+      const payload = { ...adminForm, departmentId: adminForm.departmentId || undefined }
+      if (editingStaff) { update('admins', editingStaff.id, payload); toast.success('Staff profile updated.') }
+      else {
+        const admin: Administrator = { ...payload, id: uid('adm'), adminId: `ZTC-A-${1001 + admins.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+        add('admins', admin)
+        toast.success(`Staff registered with ID ${admin.adminId}.`)
+      }
+    }
+    setStaffOpen(false)
+  }
+
+  const submitQualification = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!qualForm.staffId || !qualForm.degree || !qualForm.field) { toast.error('Staff member, degree and field are required.'); return }
+    if (editingQual) { update('staffQualifications', editingQual.id, qualForm); toast.success('Qualification updated.') }
+    else { add('staffQualifications', { ...qualForm, id: uid('sq'), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } as StaffQualification); toast.success('Qualification recorded.') }
+    setQualOpen(false)
+  }
+
+  const submitDepartment = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!deptForm.code || !deptForm.name) { toast.error('Department code and name are required.'); return }
+    const payload = { ...deptForm, headTeacherId: deptForm.headTeacherId || undefined, status: deptForm.status as Department['status'] }
+    if (editingDept) { update('departments', editingDept.id, payload); toast.success('Department updated.') }
+    else { add('departments', { ...payload, id: uid('dep'), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } as Department); toast.success('Department created.') }
+    setDeptOpen(false)
+  }
+
+  const currentAttendanceStatus = (staffId: string) => attendanceDraft[staffId] || latestDateRecords.find(a => a.staffId === staffId)?.status || 'Present'
+
+  const saveAttendance = () => {
+    const staffAll = [...teachers.map(t => ({ id: t.id, type: 'Teacher' as const })), ...admins.map(a => ({ id: a.id, type: 'Administrator' as const }))]
+    let saved = 0
+    staffAll.forEach(staff => {
+      const status = currentAttendanceStatus(staff.id) as StaffAttendanceRecord['status']
+      const existing = staffAttendance.find(a => a.date === attendanceDate && a.staffId === staff.id)
+      if (existing) { if (existing.status !== status) { update('staffAttendance', existing.id, { status }); saved++ } }
+      else { add('staffAttendance', { id: uid('sa'), date: attendanceDate, staffId: staff.id, staffType: staff.type, status, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() } as StaffAttendanceRecord); saved++ }
+    })
+    setAttendanceDraft({})
+    toast.success(saved ? `Staff attendance saved for ${formatDate(attendanceDate)} (${saved} record(s) updated).` : 'Attendance is already up to date for this date.')
+  }
+
+  const effectivePermissions = effectiveAccess(permissionRole, settings.permissions)
+  const permissionSelection = new Set(effectivePermissions.filter(p => p !== '*'))
+  const togglePermission = (to: string) => {
+    const next = new Set(permissionSelection)
+    if (next.has(to)) next.delete(to); else next.add(to)
+    updateSettings({ permissions: { ...(settings.permissions || {}), [permissionRole]: [...next] } })
+    toast.success(`Permissions updated for ${permissionRole}.`)
+  }
+  const resetPermissions = () => {
+    const next = { ...(settings.permissions || {}) }
+    delete next[permissionRole]
+    updateSettings({ permissions: next })
+    toast.success(`${permissionRole} restored to default access.`)
+  }
+
+  const exportRows = (base: string, title: string, rows: Record<string, unknown>[], format: 'csv' | 'excel' | 'pdf') => {
+    if (!rows.length) { toast.error('Nothing to export for this report.'); return }
+    if (format === 'csv') downloadCSV(`${base}.csv`, rows)
+    else if (format === 'excel') downloadExcel(`${base}.xlsx`, rows)
+    else printReportPDF(title, rows)
+    toast.success('Report exported.')
+  }
+  const exportButtons = (base: string, title: string, rows: Record<string, unknown>[]) => (
+    <div className="flex gap-2">
+      <Button variant="outline" size="sm" onClick={() => exportRows(base, title, rows, 'csv')}><Download size={15} />CSV</Button>
+      <Button variant="outline" size="sm" onClick={() => exportRows(base, title, rows, 'excel')}><FileSpreadsheet size={15} />Excel</Button>
+      <Button variant="outline" size="sm" onClick={() => exportRows(base, title, rows, 'pdf')}><Printer size={15} />PDF</Button>
+    </div>
+  )
+
+  const staffReportRows = staffRows.map(s => ({
+    Staff_Type: s.type, Staff_ID: s.badgeId, Full_Name: s.name, Email: s.email, Department: deptName(s.departmentId),
+    Position_or_Specialization: s.detail, Qualification: s.qualification, Employment_Date: s.employmentDate, Status: s.status,
+  }))
+  const attendanceReportRows = [
+    ...teachers.map(t => ({ Staff_Type: 'Teacher', Staff_ID: t.teacherId, Full_Name: `${t.firstName} ${t.lastName}`, ...attendanceStatsFor(t.id) })),
+    ...admins.map(a => ({ Staff_Type: 'Administrator', Staff_ID: a.adminId, Full_Name: a.fullName, ...attendanceStatsFor(a.id) })),
+  ]
+  function attendanceStatsFor(staffId: string) {
+    const records = staffAttendance.filter(a => a.staffId === staffId)
+    const present = records.filter(a => a.status === 'Present').length
+    const late = records.filter(a => a.status === 'Late').length
+    const absent = records.filter(a => a.status === 'Absent').length
+    const leave = records.filter(a => a.status === 'Leave').length
+    return { Sessions: records.length, Present: present, Late: late, Absent: absent, Leave: leave, Attendance_Rate_Percent: percent(present + late, records.length) }
+  }
+  const departmentReportRows = departments.map(d => ({
+    Department: d.name, Code: d.code, Teachers: teachers.filter(t => t.departmentId === d.id).length,
+    Administrators: admins.filter(a => a.departmentId === d.id).length,
+    Students: students.filter(s => s.departmentId === d.id).length,
+    Head: staffName(d.headTeacherId || '', 'Teacher'), Status: d.status,
+  }))
+
+  const staffColumns = [
+    { key: 'name', header: 'Staff Member', render: (s: StaffRow) => <div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.badgeId} · {s.email}</p></div> },
+    { key: 'type', header: 'Type', render: (s: StaffRow) => <Badge variant={s.type === 'Teacher' ? 'info' : 'muted'}>{s.type}</Badge> },
+    { key: 'department', header: 'Department', render: (s: StaffRow) => deptName(s.departmentId) },
+    { key: 'detail', header: 'Position / Specialization', render: (s: StaffRow) => <span className="block max-w-[200px] truncate">{s.detail || '—'}</span> },
+    { key: 'qualification', header: 'Qualification', render: (s: StaffRow) => <span className="block max-w-[180px] truncate">{s.qualification || '—'}</span> },
+    { key: 'employmentDate', header: 'Employed Since', render: (s: StaffRow) => formatDate(s.employmentDate) },
+    { key: 'status', header: 'Status', render: (s: StaffRow) => <Badge variant={statusVariant(s.status)}>{s.status}</Badge> },
+    { key: 'actions', header: 'Actions', render: (s: StaffRow) => (
+      <div className="flex gap-1">
+        <button onClick={() => navigate(s.type === 'Teacher' ? `/teachers/${s.id}` : '/administrators')} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" title="Open profile"><FileText size={16} /></button>
+        <button onClick={() => openStaffDialog(s)} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" title="Edit"><Pencil size={16} /></button>
+        <button onClick={() => setConfirmStaff(s)} className="rounded-md p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-600" title="Delete"><Trash2 size={16} /></button>
+      </div>
+    )},
+  ]
+
+  const qualificationColumns = [
+    { key: 'staff', header: 'Staff Member', render: (q: StaffQualification) => <div><p className="font-medium">{staffName(q.staffId, q.staffType)}</p><p className="text-xs text-muted-foreground">{q.staffType}</p></div> },
+    { key: 'degree', header: 'Qualification', render: (q: StaffQualification) => <div><p className="font-medium">{q.degree} · {q.field}</p><p className="text-xs text-muted-foreground">{q.institution} · {q.completionYear}</p></div> },
+    { key: 'actions', header: 'Actions', render: (q: StaffQualification) => (
+      <div className="flex gap-1">
+        <button onClick={() => { setEditingQual(q); setQualForm({ ...emptyQualification, ...q }); setQualOpen(true) }} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil size={16} /></button>
+        <button onClick={() => { remove('staffQualifications', q.id); toast.success('Qualification deleted.') }} className="rounded-md p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button>
+      </div>
+    )},
+  ]
+
+  const tabs = ['overview', 'staff', 'qualifications', 'attendance', 'departments', 'permissions', 'reports'] as const
+  const tabLabels: Record<string, string> = { overview: 'Overview', staff: 'Staff Directory', qualifications: 'Qualifications', attendance: 'Staff Attendance', departments: 'Staff Departments', permissions: 'Staff Permissions', reports: 'Staff Reports' }
+
+  const attendanceStaffRows = [
+    ...teachers.map(t => ({ key: t.id, type: 'Teacher', badge: t.teacherId, name: `${t.firstName} ${t.lastName}` })),
+    ...admins.map(a => ({ key: a.id, type: 'Administrator', badge: a.adminId, name: a.fullName })),
+  ]
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="HR & Institution Administration"
+        description="Register teachers and staff, manage employment profiles and qualifications, staff attendance, departments, permissions, and staff reports."
+        breadcrumbs={[{ label: 'Home' }, { label: 'HR & Staff' }]}
+        action={
+          tab === 'staff' ? <><Button variant="outline" onClick={() => openStaffDialog(undefined, 'Administrator')}><Plus size={16} />Register Staff</Button><Button onClick={() => openStaffDialog(undefined, 'Teacher')}><Plus size={16} />Register Teacher</Button></> :
+          tab === 'qualifications' ? <Button onClick={() => { setEditingQual(null); setQualForm({ ...emptyQualification, staffId: teachers[0]?.id || '' }); setQualOpen(true) }}><Plus size={16} />Add Qualification</Button> :
+          tab === 'departments' ? <Button onClick={() => { setEditingDept(null); setDeptForm(emptyDepartment); setDeptOpen(true) }}><Plus size={16} />Add Department</Button> :
+          tab === 'attendance' ? <Button onClick={saveAttendance}>Save Attendance</Button> :
+          tab === 'overview' ? <Button variant="outline" onClick={() => navigate('/settings')}>Institution Settings</Button> :
+          undefined
+        }
+      />
+
+      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
+        {tabs.map(key => (
+          <button key={key} onClick={() => setTab(key as any)} className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${tab === key ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted'}`}>{tabLabels[key]}</button>
+        ))}
+      </div>
+
+      {tab === 'overview' && (
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            <StatCard title="Teachers" value={teachers.length} icon={GraduationCap} tone="blue" />
+            <StatCard title="Administrative Staff" value={admins.length} icon={Shield} tone="violet" />
+            <StatCard title="Departments" value={departments.length} icon={Building2} tone="blue" />
+            <StatCard title="Qualifications Recorded" value={staffQualifications.length} icon={Award} tone="green" />
+            <StatCard title="Staff Attendance Rate" value={`${attendanceRateAll}%`} icon={CalendarCheck} tone={attendanceRateAll >= 90 ? 'green' : 'amber'} />
+          </div>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card>
+              <CardHeader><CardTitle>Institution Management Shortcuts</CardTitle><CardDescription>Modules configured by the institution administrator.</CardDescription></CardHeader>
+              <CardContent className="grid grid-cols-2 gap-2">
+                <Button variant="outline" onClick={() => navigate('/students')}>Students</Button>
+                <Button variant="outline" onClick={() => navigate('/teachers')}>Teachers</Button>
+                <Button variant="outline" onClick={() => navigate('/departments')}>Departments & Grades</Button>
+                <Button variant="outline" onClick={() => navigate('/classrooms')}>Classes & Classrooms</Button>
+                <Button variant="outline" onClick={() => navigate('/finance')}>Financial Settings & Fees</Button>
+                <Button variant="outline" onClick={() => navigate('/')}>Institutional Reports</Button>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Staff on Leave / Inactive</CardTitle><CardDescription>Employment status requiring HR attention.</CardDescription></CardHeader>
+              <CardContent className="space-y-2 text-sm">
+                {[...teachers.map(t => ({ name: `${t.firstName} ${t.lastName}`, status: t.status, dept: deptName(t.departmentId) })), ...admins.map(a => ({ name: a.fullName, status: a.status, dept: deptName(a.departmentId) }))]
+                  .filter(s => s.status !== 'Active').map(s => <div key={s.name} className="flex items-center justify-between border-b border-border/60 pb-2"><div><p className="font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{s.dept}</p></div><Badge variant="warning">{s.status}</Badge></div>)}
+                {teachers.every(t => t.status === 'Active') && admins.every(a => a.status === 'Active') && <p className="py-6 text-center text-muted-foreground">All staff are active.</p>}
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      )}
+
+      {tab === 'staff' && (
+        <DataTable data={staffRows} columns={staffColumns} searchPlaceholder="Search staff..." searchKeys={['name', 'badgeId', 'email', 'detail', 'status']} />
+      )}
+
+      {tab === 'qualifications' && (
+        <DataTable data={staffQualifications} columns={qualificationColumns} searchPlaceholder="Search qualifications..." searchKeys={['degree', 'field', 'institution', 'completionYear']} />
+      )}
+
+      {tab === 'attendance' && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader><CardTitle>Staff Attendance</CardTitle><CardDescription>Mark teacher and staff attendance for a chosen date, then save all records at once.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              <div className="w-72"><Label>Date</Label><Input type="date" value={attendanceDate} onChange={e => { setAttendanceDate(e.target.value); setAttendanceDraft({}) }} /></div>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {attendanceStaffRows.map(s => (
+                  <div key={s.key} className="rounded-lg border border-border p-3">
+                    <p className="text-sm font-medium">{s.name}</p>
+                    <p className="text-xs text-muted-foreground">{s.badge} · {s.type}</p>
+                    <Select className="mt-2" value={currentAttendanceStatus(s.key)} onChange={e => setAttendanceDraft({ ...attendanceDraft, [s.key]: e.target.value })}>
+                      <option>Present</option><option>Late</option><option>Absent</option><option>Leave</option>
+                    </Select>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Recent Records</CardTitle><CardDescription>Latest saved staff attendance entries.</CardDescription></CardHeader>
+            <CardContent className="space-y-2 text-sm">
+              {staffAttendance.slice(-8).reverse().map(a => (
+                <div key={a.id} className="flex items-center justify-between border-b border-border/60 pb-2">
+                  <div><p className="font-medium">{staffName(a.staffId, a.staffType)}</p><p className="text-xs text-muted-foreground">{formatDate(a.date)}</p></div>
+                  <Badge variant={statusVariant(a.status)}>{a.status}</Badge>
+                </div>
+              ))}
+              {staffAttendance.length === 0 && <p className="py-6 text-center text-muted-foreground">No staff attendance recorded yet.</p>}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'departments' && (
+        <Card>
+          <CardHeader><CardTitle>Staff Departments</CardTitle><CardDescription>Academic and administrative departments with staffing counts.</CardDescription></CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Code</th><th className="py-2 pr-4">Department</th><th className="py-2 pr-4">Head</th><th className="py-2 pr-4">Teachers</th><th className="py-2 pr-4">Staff</th><th className="py-2 pr-4">Status</th><th className="py-2">Actions</th></tr></thead>
+                <tbody>
+                  {departments.map(d => (
+                    <tr key={d.id} className="border-b border-border/60">
+                      <td className="py-2.5 pr-4 font-medium">{d.code}</td>
+                      <td className="py-2.5 pr-4">{d.name}</td>
+                      <td className="py-2.5 pr-4">{d.headTeacherId ? staffName(d.headTeacherId, 'Teacher') : '—'}</td>
+                      <td className="py-2.5 pr-4">{teachers.filter(t => t.departmentId === d.id).length}</td>
+                      <td className="py-2.5 pr-4">{admins.filter(a => a.departmentId === d.id).length}</td>
+                      <td className="py-2.5 pr-4"><Badge variant={statusVariant(d.status)}>{d.status}</Badge></td>
+                      <td className="py-2.5">
+                        <div className="flex gap-1">
+                          <button onClick={() => { setEditingDept(d); setDeptForm({ ...emptyDepartment, ...d, headTeacherId: d.headTeacherId || '' }); setDeptOpen(true) }} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil size={16} /></button>
+                          <button onClick={() => { remove('departments', d.id); toast.success('Department deleted.') }} className="rounded-md p-1.5 text-muted-foreground hover:bg-red-50 hover:text-red-600"><Trash2 size={16} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === 'permissions' && (
+        <Card>
+          <CardHeader><CardTitle>Staff Permissions</CardTitle><CardDescription>Configure module access per staff role. Changes apply immediately to the sidebar and route protection.</CardDescription></CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="w-72"><Label>Staff Role</Label>
+                <Select value={permissionRole} onChange={e => setPermissionRole(e.target.value)}>
+                  {MANAGED_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                </Select>
+              </div>
+              <Button variant="outline" onClick={resetPermissions}>Restore Default Access</Button>
+            </div>
+            {permissionRole === 'Super Administrator' ? (
+              <p className="text-sm text-muted-foreground">The Super Administrator role always has full access to every module and cannot be restricted.</p>
+            ) : (
+              <>
+                <p className="text-xs text-muted-foreground">{settings.permissions?.[permissionRole] ? 'Access customized for this role.' : 'Using default access. Ticking or unticking a module saves an override for this role.'}</p>
+                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                  {MODULES.map(m => (
+                    <label key={m.to} className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm">
+                      <input type="checkbox" checked={permissionSelection.has(m.to)} onChange={() => togglePermission(m.to)} />
+                      <span>{m.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="overflow-x-auto rounded-lg border border-border">
+              <table className="w-full text-xs">
+                <thead><tr className="border-b border-border bg-muted/40 text-left text-muted-foreground"><th className="px-3 py-2">Role</th><th className="px-3 py-2">Default Modules</th></tr></thead>
+                <tbody>
+                  {MANAGED_ROLES.map(r => <tr key={r} className="border-b border-border/60"><td className="px-3 py-2 font-medium">{r}</td><td className="px-3 py-2 text-muted-foreground">{DEFAULT_ROLE_ACCESS[r]?.length === 1 && DEFAULT_ROLE_ACCESS[r][0] === '*' ? 'All modules' : MODULES.filter(m => (DEFAULT_ROLE_ACCESS[r] || []).includes(m.to)).map(m => m.label).join(', ')}</td></tr>)}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {tab === 'reports' && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between"><div><CardTitle>Staff Report</CardTitle><CardDescription>Full teacher and administrative staff roster with employment details.</CardDescription></div>{exportButtons('zion-staff-report', 'Staff Report', staffReportRows)}</CardHeader>
+            <CardContent className="text-sm text-muted-foreground">{staffReportRows.length} staff records included in the export.</CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between"><div><CardTitle>Staff Attendance Report</CardTitle><CardDescription>Attendance session counts and rate per staff member.</CardDescription></div>{exportButtons('zion-staff-attendance-report', 'Staff Attendance Report', attendanceReportRows)}</CardHeader>
+            <CardContent className="text-sm text-muted-foreground">Aggregated across all recorded staff attendance sessions.</CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between"><div><CardTitle>Department Staffing Report</CardTitle><CardDescription>Teachers, administrative staff, and students per department.</CardDescription></div>{exportButtons('zion-department-staffing-report', 'Department Staffing Report', departmentReportRows)}</CardHeader>
+            <CardContent className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Department</th><th className="py-2 pr-4">Teachers</th><th className="py-2 pr-4">Staff</th><th className="py-2 pr-4">Students</th><th className="py-2">Head</th></tr></thead>
+                <tbody>
+                  {departmentReportRows.map(r => <tr key={r.Code} className="border-b border-border/60"><td className="py-2.5 pr-4 font-medium">{r.Department}</td><td className="py-2.5 pr-4">{r.Teachers}</td><td className="py-2.5 pr-4">{r.Administrators}</td><td className="py-2.5 pr-4">{r.Students}</td><td className="py-2.5">{r.Head}</td></tr>)}
+                </tbody>
+              </table>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      <Dialog open={staffOpen} onOpenChange={setStaffOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader><div><DialogTitle>{editingStaff ? `Edit ${staffType}` : `Register ${staffType}`}</DialogTitle><DialogDescription>{staffType === 'Teacher' ? 'Teacher profile, qualifications, and employment information.' : 'Administrative staff profile, role, and employment information.'}</DialogDescription></div><DialogClose onClose={() => setStaffOpen(false)} /></DialogHeader>
+          <form onSubmit={submitStaff} className="space-y-4">
+            {staffType === 'Teacher' ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><Label>First Name *</Label><Input value={teacherForm.firstName} onChange={e => setTeacherForm({ ...teacherForm, firstName: e.target.value })} required /></div>
+                <div><Label>Last Name *</Label><Input value={teacherForm.lastName} onChange={e => setTeacherForm({ ...teacherForm, lastName: e.target.value })} required /></div>
+                <div><Label>Middle Name</Label><Input value={teacherForm.middleName} onChange={e => setTeacherForm({ ...teacherForm, middleName: e.target.value })} /></div>
+                <div><Label>Gender</Label><Select value={teacherForm.gender} onChange={e => setTeacherForm({ ...teacherForm, gender: e.target.value })}><option>Male</option><option>Female</option></Select></div>
+                <div><Label>Email *</Label><Input type="email" value={teacherForm.email} onChange={e => setTeacherForm({ ...teacherForm, email: e.target.value })} required /></div>
+                <div><Label>Phone</Label><Input value={teacherForm.phone} onChange={e => setTeacherForm({ ...teacherForm, phone: e.target.value })} /></div>
+                <div><Label>Department *</Label><Select value={teacherForm.departmentId} onChange={e => setTeacherForm({ ...teacherForm, departmentId: e.target.value })} required><option value="">Select department</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></div>
+                <div><Label>Specialization</Label><Input value={teacherForm.specialization} onChange={e => setTeacherForm({ ...teacherForm, specialization: e.target.value })} /></div>
+                <div><Label>Qualification Summary</Label><Input value={teacherForm.qualification} onChange={e => setTeacherForm({ ...teacherForm, qualification: e.target.value })} placeholder="e.g. MSc Software Engineering" /></div>
+                <div><Label>Employment Date</Label><Input type="date" value={teacherForm.employmentDate} onChange={e => setTeacherForm({ ...teacherForm, employmentDate: e.target.value })} /></div>
+                <div><Label>Status</Label><Select value={teacherForm.status} onChange={e => setTeacherForm({ ...teacherForm, status: e.target.value })}><option>Active</option><option>On Leave</option><option>Inactive</option></Select></div>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2"><Label>Full Name *</Label><Input value={adminForm.fullName} onChange={e => setAdminForm({ ...adminForm, fullName: e.target.value })} required /></div>
+                <div><Label>Email *</Label><Input type="email" value={adminForm.email} onChange={e => setAdminForm({ ...adminForm, email: e.target.value })} required /></div>
+                <div><Label>Phone</Label><Input value={adminForm.phone} onChange={e => setAdminForm({ ...adminForm, phone: e.target.value })} /></div>
+                <div><Label>Position *</Label><Input value={adminForm.position} onChange={e => setAdminForm({ ...adminForm, position: e.target.value })} required /></div>
+                <div><Label>Staff Role</Label><Select value={adminForm.role} onChange={e => setAdminForm({ ...adminForm, role: e.target.value })}>{ADMIN_ROLES.map(r => <option key={r}>{r}</option>)}</Select></div>
+                <div><Label>Department</Label><Select value={adminForm.departmentId} onChange={e => setAdminForm({ ...adminForm, departmentId: e.target.value })}><option value="">Not department-bound</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></div>
+                <div><Label>Employment Date</Label><Input type="date" value={adminForm.employmentDate} onChange={e => setAdminForm({ ...adminForm, employmentDate: e.target.value })} /></div>
+                <div><Label>Status</Label><Select value={adminForm.status} onChange={e => setAdminForm({ ...adminForm, status: e.target.value })}><option>Active</option><option>On Leave</option><option>Inactive</option></Select></div>
+              </div>
+            )}
+            <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setStaffOpen(false)}>Cancel</Button><Button type="submit">{editingStaff ? 'Save Changes' : 'Register'}</Button></div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={qualOpen} onOpenChange={setQualOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><div><DialogTitle>{editingQual ? 'Edit Qualification' : 'Add Staff Qualification'}</DialogTitle><DialogDescription>Degrees and certifications held by teachers and staff.</DialogDescription></div><DialogClose onClose={() => setQualOpen(false)} /></DialogHeader>
+          <form onSubmit={submitQualification} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><Label>Staff Member *</Label><Select value={qualForm.staffId} onChange={e => { const isTeacher = teachers.some(t => t.id === e.target.value); setQualForm({ ...qualForm, staffId: e.target.value, staffType: isTeacher ? 'Teacher' : 'Administrator' }) }} required>
+                <option value="">Select staff</option>
+                {[...teachers.map(t => ({ id: t.id, label: `${t.firstName} ${t.lastName} (Teacher)` })), ...admins.map(a => ({ id: a.id, label: `${a.fullName} (Staff)` }))].map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+              </Select></div>
+              <div><Label>Degree *</Label><Input value={qualForm.degree} onChange={e => setQualForm({ ...qualForm, degree: e.target.value })} placeholder="e.g. MSc" required /></div>
+              <div><Label>Field *</Label><Input value={qualForm.field} onChange={e => setQualForm({ ...qualForm, field: e.target.value })} required /></div>
+              <div><Label>Institution</Label><Input value={qualForm.institution} onChange={e => setQualForm({ ...qualForm, institution: e.target.value })} /></div>
+              <div><Label>Completion Year</Label><Input value={qualForm.completionYear} onChange={e => setQualForm({ ...qualForm, completionYear: e.target.value })} placeholder="e.g. 2018" /></div>
+            </div>
+            <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setQualOpen(false)}>Cancel</Button><Button type="submit">{editingQual ? 'Save Changes' : 'Add Qualification'}</Button></div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deptOpen} onOpenChange={setDeptOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader><div><DialogTitle>{editingDept ? 'Edit Department' : 'Add Department'}</DialogTitle><DialogDescription>Departments configure academic organization for staff and students.</DialogDescription></div><DialogClose onClose={() => setDeptOpen(false)} /></DialogHeader>
+          <form onSubmit={submitDepartment} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div><Label>Code *</Label><Input value={deptForm.code} onChange={e => setDeptForm({ ...deptForm, code: e.target.value })} required /></div>
+              <div><Label>Name *</Label><Input value={deptForm.name} onChange={e => setDeptForm({ ...deptForm, name: e.target.value })} required /></div>
+              <div className="sm:col-span-2"><Label>Description</Label><Input value={deptForm.description} onChange={e => setDeptForm({ ...deptForm, description: e.target.value })} /></div>
+              <div><Label>Department Head</Label><Select value={deptForm.headTeacherId} onChange={e => setDeptForm({ ...deptForm, headTeacherId: e.target.value })}><option value="">Unassigned</option>{teachers.map(t => <option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}</Select></div>
+              <div><Label>Status</Label><Select value={deptForm.status} onChange={e => setDeptForm({ ...deptForm, status: e.target.value })}><option>Active</option><option>Inactive</option></Select></div>
+            </div>
+            <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setDeptOpen(false)}>Cancel</Button><Button type="submit">{editingDept ? 'Save Changes' : 'Add Department'}</Button></div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!confirmStaff} onOpenChange={v => !v && setConfirmStaff(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><div><DialogTitle>Remove Staff Member</DialogTitle><DialogDescription>This will permanently remove the staff profile from local storage.</DialogDescription></div><DialogClose onClose={() => setConfirmStaff(null)} /></DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setConfirmStaff(null)}>Cancel</Button>
+            <Button variant="destructive" onClick={() => { if (confirmStaff) { remove(confirmStaff.collection, confirmStaff.id); toast.success('Staff member removed.'); setConfirmStaff(null) } }}>Remove</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

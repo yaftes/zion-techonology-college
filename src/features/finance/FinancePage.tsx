@@ -23,13 +23,13 @@ const emptyPayment = { studentId: '', feeType: 'Tuition Fee', amount: 0, date: n
 const emptyFee = { name: '', type: 'Tuition', amount: 0, programId: '', academicYear: '2026/2027', semester: 'Semester I' }
 const emptyDiscount = { studentId: '', type: 'Scholarship', name: '', amount: 0, isPercentage: false, academicYear: '2026/2027', semester: 'Semester I', reason: '', approvedBy: '', status: 'Active' }
 
-function calcPenalty(dueDate: string, paidAmount: number, netAmount: number): number {
+function calcPenalty(dueDate: string, paidAmount: number, netAmount: number, penaltyPerDay: number): number {
   if (paidAmount >= netAmount) return 0
   const due = new Date(dueDate).getTime()
   const now = Date.now()
   if (now <= due) return 0
   const days = Math.floor((now - due) / (1000 * 60 * 60 * 24))
-  return days * PENALTY_RATE_PER_DAY
+  return days * penaltyPerDay
 }
 
 export function FinancePage() {
@@ -173,7 +173,7 @@ export function FinancePage() {
     const netAmount = Math.max(0, totalAmount - discountAmount)
     const paidAmount = payments.filter(p => p.studentId === invoiceStudentId && p.status !== 'Pending').reduce((s, p) => s + p.amount, 0)
     const dueDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
-    const penalty = calcPenalty(dueDate, paidAmount, netAmount)
+    const penalty = calcPenalty(dueDate, paidAmount, netAmount, settings.finance?.penaltyPerDay ?? PENALTY_RATE_PER_DAY)
     const existing = invoices.find(i => i.studentId === invoiceStudentId && i.academicYear === settings.academicYear && i.semester === settings.semester)
     const invoiceData = { items, totalAmount, discountAmount, netAmount, paidAmount, dueDate, penaltyAmount: penalty, status: (paidAmount >= netAmount ? 'Paid' : paidAmount > 0 ? 'Partial' : 'Unpaid') as Invoice['status'], academicYear: settings.academicYear, semester: settings.semester }
     if (existing) { update('invoices', existing.id, invoiceData); syncInvoicesFor(invoiceStudentId); toast.success('Invoice updated.') }
@@ -184,7 +184,7 @@ export function FinancePage() {
   const applyPenalties = () => {
     let count = 0
     overdueInvoices.forEach(inv => {
-      const penalty = calcPenalty(inv.dueDate, inv.paidAmount, inv.netAmount)
+      const penalty = calcPenalty(inv.dueDate, inv.paidAmount, inv.netAmount, settings.finance?.penaltyPerDay ?? PENALTY_RATE_PER_DAY)
       if (penalty > inv.penaltyAmount) {
         update('invoices', inv.id, { penaltyAmount: penalty })
         count++
