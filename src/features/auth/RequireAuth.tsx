@@ -3,8 +3,8 @@ import { useAppStore } from '@/stores/app.store'
 
 const roleAccess: Record<string, string[]> = {
   'Super Administrator': ['*'],
-  'Academic Administrator': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/settings'],
-  'Registrar': ['/', '/reports', '/announcements', '/students', '/departments', '/programs', '/courses', '/enrollments', '/classrooms', '/settings'],
+  'Academic Administrator': ['/', '/reports', '/registrar', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/settings'],
+  'Registrar': ['/', '/registrar', '/announcements', '/students', '/settings'],
   'Finance Administrator': ['/', '/reports', '/announcements', '/students', '/finance', '/settings'],
   'Department Head': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/settings'],
   'Teacher': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/lms', '/assignments', '/online-classes'],

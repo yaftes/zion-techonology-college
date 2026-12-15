@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp, Bell, ClipboardList } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp, Bell, ClipboardList, UserPlus, FileText, ArrowLeftRight, FileCheck2, ClipboardCheck } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area, Legend } from 'recharts'
 import { formatCurrency, formatDate, percent } from '@/lib/utils'
 import { Badge, statusVariant } from '@/components/ui/badge'
@@ -11,11 +13,13 @@ import { Badge, statusVariant } from '@/components/ui/badge'
 const COLORS = ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#dc2626', '#0891b2']
 
 export function DashboardPage() {
-  const { students, teachers, courses, departments, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, settings } = useAppStore()
+  const { students, teachers, courses, departments, programs, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, admissions, transfers, studentDocuments, fees, discounts, invoices, settings } = useAppStore()
 
   const session = settings.currentSession
   const isStudent = session?.role === 'Student'
   const isTeacher = session?.role === 'Teacher'
+  const isRegistrar = session?.role === 'Registrar'
+  const navigate = useNavigate()
 
   const getDept = (id: string) => departments.find(d => d.id === id)?.name || '—'
   const getCourse = (id: string) => courses.find(c => c.id === id)
@@ -34,7 +38,11 @@ export function DashboardPage() {
     const attRate = percent(attPresent, attTotal)
     const myPayments = payments.filter(p => p.studentId === session.userId)
     const totalPaid = myPayments.filter(p => p.status === 'Paid' || p.status === 'Partial').reduce((s, p) => s + p.amount, 0)
-    const totalFees = 22800
+    const stu = students.find(s => s.id === session.userId)
+    const billedTotal = invoices.filter(i => i.studentId === session.userId).reduce((t, i) => t + i.netAmount + i.penaltyAmount, 0)
+    const feeBase = fees.filter(f => !f.programId || f.programId === stu?.programId).reduce((t, f) => t + f.amount, 0)
+    const feeDeduction = discounts.filter(d => d.studentId === session.userId && d.status === 'Active').reduce((t, d) => t + (d.isPercentage ? Math.round(feeBase * d.amount / 100) : d.amount), 0)
+    const totalFees = billedTotal > 0 ? billedTotal : Math.max(0, feeBase - feeDeduction)
     const outstanding = Math.max(0, totalFees - totalPaid)
     const myGrades = grades.filter(g => g.studentId === session.userId)
     const myExamIds = examinations.filter(e => myCourseIds.includes(e.courseId)).map(e => e.id)
@@ -53,7 +61,7 @@ export function DashboardPage() {
     })
     const unreadNotifications = notifications.filter(n => !n.read && (!n.userId || n.userId === session.userId)).slice(0, 5)
     return { myEnrollments, myCourses, myAttendance, attRate, attPresent, attTotal, myPayments, totalPaid, totalFees, outstanding, myGrades, myUpcomingExams, myTodayClasses, myResults, attendanceByDate, unreadNotifications }
-  }, [isStudent, session, enrollments, courses, attendance, payments, grades, examinations, timetables, notifications])
+  }, [isStudent, session, enrollments, courses, attendance, payments, grades, examinations, timetables, notifications, students, fees, discounts, invoices])
 
   const teacherData = useMemo(() => {
     if (!isTeacher || !session) return null
@@ -77,7 +85,7 @@ export function DashboardPage() {
   }, [isTeacher, session, courses, enrollments, students, timetables, examinations, attendance, grades])
 
   const adminStats = useMemo(() => {
-    if (isStudent || isTeacher) return null
+    if (isStudent || isTeacher || isRegistrar) return null
     const today = '2026-10-31'
     const todayAtt = attendance.filter(a => a.date === today)
     const present = todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length
@@ -519,6 +527,103 @@ export function DashboardPage() {
                     <p className="text-sm font-medium text-foreground">{a.title}</p>
                   </div>
                 ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  const registrarData = useMemo(() => {
+    if (!isRegistrar) return null
+    const latestEnrollment = students.reduce((m, s) => (s.enrollmentDate > m ? s.enrollmentDate : m), '0000-00-00')
+    const cutoff = new Date(new Date(latestEnrollment).getTime() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    const recentStudents = students.filter(s => s.enrollmentDate >= cutoff).sort((a, b) => (a.enrollmentDate < b.enrollmentDate ? 1 : -1))
+    const pendingAdmissions = admissions.filter(a => a.status === 'Pending' || a.status === 'Under Review')
+    const activeEnrollments = enrollments.filter(e => e.status === 'Active')
+    const progName = (id: string) => programs.find(p => p.id === id)?.name || '—'
+    const activities = [
+      ...admissions.map(a => ({ at: a.createdAt, date: a.appliedDate, kind: 'application', title: `${a.firstName} ${a.lastName} applied for admission`, detail: `${progName(a.programId)} · ${a.status}` })),
+      ...admissions.filter(a => a.status === 'Accepted').map(a => ({ at: a.updatedAt, date: a.updatedAt.slice(0, 10), kind: 'accepted', title: `${a.firstName} ${a.lastName} admitted`, detail: 'Registered with a generated student ID' })),
+      ...students.map(s => ({ at: s.createdAt, date: s.enrollmentDate, kind: 'student', title: `${s.firstName} ${s.lastName} registered`, detail: `${s.studentId} · ${getDept(s.departmentId)}` })),
+      ...transfers.map(t => ({ at: t.createdAt, date: t.date, kind: 'transfer', title: `${getStudentName(t.studentId)} transferred program`, detail: `${progName(t.fromProgramId)} → ${progName(t.toProgramId)}` })),
+      ...studentDocuments.map(d => ({ at: d.createdAt, date: d.submittedDate || d.createdAt.slice(0, 10), kind: 'document', title: `Document recorded for ${getStudentName(d.studentId)}`, detail: `${d.type} · ${d.status}` })),
+    ].sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : x.date < y.date ? 1 : -1)).slice(0, 8)
+    return { recentStudents, pendingAdmissions, activeEnrollments, activities }
+  }, [isRegistrar, students, admissions, enrollments, transfers, studentDocuments, programs, departments])
+
+  if (isRegistrar && registrarData) {
+    const { recentStudents, pendingAdmissions, activeEnrollments, activities } = registrarData
+    const activityIcons: Record<string, { icon: typeof UserPlus; className: string }> = {
+      application: { icon: FileText, className: 'bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-300' },
+      accepted: { icon: UserPlus, className: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-300' },
+      student: { icon: GraduationCap, className: 'bg-violet-50 text-violet-600 dark:bg-violet-950/40 dark:text-violet-300' },
+      transfer: { icon: ArrowLeftRight, className: 'bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-300' },
+      document: { icon: FileCheck2, className: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-950/40 dark:text-cyan-300' },
+    }
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Registrar Dashboard"
+          description="Student registration, admissions, class assignment, transfers, and document activity."
+          breadcrumbs={[{ label: 'Home' }, { label: 'Registrar Dashboard' }]}
+          action={<Button onClick={() => navigate('/registrar')}><ClipboardList size={16} />Open Registrar Office</Button>}
+        />
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Total Students" value={students.length} icon={GraduationCap} tone="blue" />
+          <StatCard title="Recently Added Students" value={recentStudents.length} icon={UserPlus} tone="green" />
+          <StatCard title="Pending Admissions" value={pendingAdmissions.length} icon={FileText} tone={pendingAdmissions.length > 0 ? 'amber' : 'green'} />
+          <StatCard title="Active Enrollments" value={activeEnrollments.length} icon={ClipboardCheck} tone="violet" />
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Students</CardTitle>
+              <CardDescription>Latest student registrations by enrollment date.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {recentStudents.slice(0, 6).map(s => (
+                  <div key={s.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                    <div>
+                      <p className="text-sm font-medium">{s.firstName} {s.lastName}</p>
+                      <p className="text-xs text-muted-foreground">{s.studentId} · {getDept(s.departmentId)} · enrolled {formatDate(s.enrollmentDate)}</p>
+                    </div>
+                    <Badge variant={statusVariant(s.status)}>{s.status}</Badge>
+                  </div>
+                ))}
+                {recentStudents.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No recent student registrations.</p>}
+                {recentStudents.length > 6 && <p className="pt-2 text-center text-xs text-muted-foreground">+{recentStudents.length - 6} more recent registrations</p>}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Activities</CardTitle>
+              <CardDescription>Latest admissions, registrations, transfers, and document activity.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {activities.map((a, i) => {
+                  const meta = activityIcons[a.kind] || activityIcons.student
+                  const Icon = meta.icon
+                  return (
+                    <div key={i} className="flex items-start gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <span className={`mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${meta.className}`}><Icon size={15} /></span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium">{a.title}</p>
+                        <p className="text-xs text-muted-foreground">{a.detail}</p>
+                      </div>
+                      <span className="ml-auto whitespace-nowrap text-xs text-muted-foreground">{formatDate(a.date)}</span>
+                    </div>
+                  )
+                })}
+                {activities.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No registrar activity recorded yet.</p>}
               </div>
             </CardContent>
           </Card>

@@ -1,4 +1,4 @@
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice, AdmissionApplication, StudentDocument, StudentTransfer } from '@/types'
 
 const id = (p: string, n: number) => `${p}-${String(n).padStart(4,'0')}`
 const now = '2026-09-01T08:00:00.000Z'
@@ -103,7 +103,7 @@ export function createSeedData(): AppData {
     const prog = programs[progByDept[i % 2]]
     const year = ['Year 1','Year 2','Year 3','Year 4'][i % 4]
     const sem = i % 2 === 0 ? 'Semester I' : 'Semester II'
-    const statuses: Student['status'][] = ['Active','Active','Active','Active','Pending','Completed','Withdrawn']
+    const statuses: Student['status'][] = ['Active','Active','Active','Active','Pending','Completed','Withdrawn','Suspended','Graduated']
     const status = statuses[i % statuses.length]
     return {
       id: id('stu', i+1), studentId: `ZTC-2026-${String(1001+i)}`, firstName: fn, middleName: mn, lastName: ln, gender: male?'Male':'Female',
@@ -112,6 +112,10 @@ export function createSeedData(): AppData {
       departmentId: departments[deptIdx].id, programId: prog.id, academicYear: '2026/2027', semester: sem,
       enrollmentDate: `2026-0${(i%8)+1}-${String(5 + (i%20)).padStart(2,'0')}`, status,
       emergencyName: `${pick(firstM, i+5)} ${pick(last, i+1)}`, emergencyRelation: ['Father','Mother','Guardian','Sibling'][i%4], emergencyPhone: phone(i+200),
+      guardianName: `${pick(firstM, i+9)} ${pick(last, i+4)}`, guardianRelation: ['Father','Mother','Uncle','Aunt'][i%4], guardianPhone: phone(i+300),
+      previousSchool: ['Addis Ababa Secondary School','Menelik II Secondary School','Adama Science High School','Hawassa Preparatory School','Bahir Dar Giyon School'][i%5],
+      previousQualification: ['Ethiopian Secondary School Certificate','Grade 12 Completion Certificate','TVET Level IV Certificate','International Baccalaureate Diploma'][i%4],
+      previousCompletionYear: `202${i%4}`,
       password: 'student123', createdAt: now, updatedAt: now,
     }
   })
@@ -149,7 +153,8 @@ export function createSeedData(): AppData {
       enrollments.push({
         id: id('enr', en++), studentId: stu.id, courseId: course.id, programId: stu.programId,
         academicYear: '2026/2027', semester: course.semester, enrollmentDate: stu.enrollmentDate,
-        status: stu.status === 'Withdrawn' ? 'Withdrawn' : stu.status === 'Completed' ? 'Completed' : stu.status === 'Pending' ? 'Pending' : 'Active',
+        section: course.semester === 'Semester I' ? (stu.status === 'Graduated' ? 'Section A' : 'Section B') : 'Section A',
+        status: stu.status === 'Withdrawn' ? 'Withdrawn' : stu.status === 'Completed' || stu.status === 'Graduated' ? 'Completed' : stu.status === 'Pending' || stu.status === 'Suspended' ? 'Pending' : 'Active',
         createdAt: now, updatedAt: now,
       })
     }
@@ -280,6 +285,37 @@ export function createSeedData(): AppData {
     return { id:id('inv',idx+1), invoiceId:`ZTC-INV-${1001+idx}`, studentId: stu.id, items, totalAmount, discountAmount, netAmount, academicYear:'2026/2027', semester:'Semester I', dueDate, status, paidAmount, penaltyAmount, createdAt:now, updatedAt:now }
   })
 
+  const admissions: AdmissionApplication[] = [
+    { id:id('app',1), applicationId:'ZTC-APP-2001', firstName:'Hanna', middleName:'Girma', lastName:'Berhe', gender:'Female', dateOfBirth:'2006-04-12', nationality:'Ethiopian', email:'hanna.berhe@example.com', phone:'+251 911 223 344', address:'Addis Ababa', departmentId:id('dep',1), programId:id('prg',1), academicYear:'2026/2027', appliedDate:'2026-08-02', status:'Pending', createdAt:now, updatedAt:now },
+    { id:id('app',2), applicationId:'ZTC-APP-2002', firstName:'Yonas', middleName:'Abebe', lastName:'Kebede', gender:'Male', dateOfBirth:'2005-11-03', nationality:'Ethiopian', email:'yonas.kebede@example.com', phone:'+251 912 445 566', address:'Adama', departmentId:id('dep',2), programId:id('prg',4), academicYear:'2026/2027', appliedDate:'2026-08-05', status:'Pending', createdAt:now, updatedAt:now },
+    { id:id('app',3), applicationId:'ZTC-APP-2003', firstName:'Sara', middleName:'Tesfaye', lastName:'Mekonnen', gender:'Female', dateOfBirth:'2006-01-27', nationality:'Ethiopian', email:'sara.mekonnen@example.com', phone:'+251 913 667 788', address:'Addis Ababa', departmentId:id('dep',3), programId:id('prg',5), academicYear:'2026/2027', appliedDate:'2026-08-09', status:'Pending', createdAt:now, updatedAt:now },
+    { id:id('app',4), applicationId:'ZTC-APP-2004', firstName:'Daniel', middleName:'Haile', lastName:'Wolde', gender:'Male', dateOfBirth:'2005-07-19', nationality:'Ethiopian', email:'daniel.wolde@example.com', phone:'+251 914 889 900', address:'Bishoftu', departmentId:id('dep',4), programId:id('prg',7), academicYear:'2026/2027', appliedDate:'2026-08-11', status:'Under Review', note:'Awaiting Grade 12 certificate verification.', createdAt:now, updatedAt:now },
+    { id:id('app',5), applicationId:'ZTC-APP-2005', firstName:'Meron', middleName:'Tadesse', lastName:'Gebre', gender:'Female', dateOfBirth:'2006-02-14', nationality:'Ethiopian', email:'meron.gebre@example.com', phone:'+251 915 112 233', address:'Debre Zeit', departmentId:id('dep',1), programId:id('prg',2), academicYear:'2026/2027', appliedDate:'2026-07-21', status:'Accepted', createdAt:now, updatedAt:now },
+    { id:id('app',6), applicationId:'ZTC-APP-2006', firstName:'Abel', middleName:'Negus', lastName:'Fikru', gender:'Male', dateOfBirth:'2005-09-30', nationality:'Ethiopian', email:'abel.fikru@example.com', phone:'+251 916 334 455', address:'Addis Ababa', departmentId:id('dep',5), programId:id('prg',9), academicYear:'2026/2027', appliedDate:'2026-07-25', status:'Accepted', createdAt:now, updatedAt:now },
+    { id:id('app',7), applicationId:'ZTC-APP-2007', firstName:'Rahel', middleName:'Bekele', lastName:'Assefa', gender:'Female', dateOfBirth:'2006-06-08', nationality:'Ethiopian', email:'rahel.assefa@example.com', phone:'+251 917 556 677', address:'Modjo', departmentId:id('dep',3), programId:id('prg',6), academicYear:'2026/2027', appliedDate:'2026-07-14', status:'Rejected', note:'Incomplete application file.', createdAt:now, updatedAt:now },
+    { id:id('app',8), applicationId:'ZTC-APP-2008', firstName:'Tesfaye', middleName:'Getachew', lastName:'Desta', gender:'Male', dateOfBirth:'2004-12-01', nationality:'Ethiopian', email:'tesfaye.desta@example.com', phone:'+251 918 778 899', address:'Nazret', departmentId:id('dep',4), programId:id('prg',8), academicYear:'2026/2027', appliedDate:'2026-07-08', status:'Rejected', note:'Program quota filled.', createdAt:now, updatedAt:now },
+  ]
+
+  const studentDocuments: StudentDocument[] = [
+    { id:id('doc',1), studentId:id('stu',1), type:'Grade 12 Certificate', name:'Grade 12 Certificate - original', submittedDate:'2026-09-02', status:'Verified', createdAt:now, updatedAt:now },
+    { id:id('doc',2), studentId:id('stu',1), type:'ID Copy', name:'National ID copy', submittedDate:'2026-09-02', status:'Verified', createdAt:now, updatedAt:now },
+    { id:id('doc',3), studentId:id('stu',1), type:'Photo', name:'Passport-size photo', submittedDate:'2026-09-02', status:'Verified', createdAt:now, updatedAt:now },
+    { id:id('doc',4), studentId:id('stu',2), type:'Grade 12 Certificate', name:'Grade 12 Certificate - copy', submittedDate:'2026-09-04', status:'Pending', createdAt:now, updatedAt:now },
+    { id:id('doc',5), studentId:id('stu',2), type:'Photo', name:'Passport-size photo', submittedDate:'2026-09-04', status:'Verified', createdAt:now, updatedAt:now },
+    { id:id('doc',6), studentId:id('stu',3), type:'Transcript', name:'Previous school transcript', submittedDate:'2026-09-06', status:'Pending', remarks:'Waiting registrar review.', createdAt:now, updatedAt:now },
+    { id:id('doc',7), studentId:id('stu',3), type:'ID Copy', name:'National ID copy', submittedDate:'2026-09-06', status:'Verified', createdAt:now, updatedAt:now },
+    { id:id('doc',8), studentId:id('stu',4), type:'Grade 12 Certificate', name:'Grade 12 Certificate', submittedDate:'', status:'Missing', remarks:'Not yet submitted.', createdAt:now, updatedAt:now },
+    { id:id('doc',9), studentId:id('stu',4), type:'Photo', name:'Passport-size photo', submittedDate:'2026-09-08', status:'Verified', createdAt:now, updatedAt:now },
+    { id:id('doc',10), studentId:id('stu',5), type:'Medical Form', name:'Medical clearance form', submittedDate:'2026-09-10', status:'Rejected', remarks:'Form expired, resubmission required.', createdAt:now, updatedAt:now },
+    { id:id('doc',11), studentId:id('stu',6), type:'ID Copy', name:'Kebele ID copy', submittedDate:'2026-09-12', status:'Verified', createdAt:now, updatedAt:now },
+    { id:id('doc',12), studentId:id('stu',6), type:'Transcript', name:'Transfer transcript', submittedDate:'2026-09-12', status:'Verified', createdAt:now, updatedAt:now },
+  ]
+
+  const transfers: StudentTransfer[] = [
+    { id:id('trf',1), studentId:id('stu',7), fromProgramId:id('prg',3), toProgramId:id('prg',1), reason:'Requested shift to Computer Science after Semester I results.', date:'2026-10-15', status:'Completed', createdAt:now, updatedAt:now },
+    { id:id('trf',2), studentId:id('stu',8), fromProgramId:id('prg',6), toProgramId:id('prg',5), reason:'Moved from Marketing diploma to Business Administration degree.', date:'2026-10-22', status:'Completed', createdAt:now, updatedAt:now },
+  ]
+
   const announcements: Announcement[] = [
     { id:id('ann',1), title:'Registration Open for 2026/2027 Semester I', description:'Registration for Semester I of the 2026/2027 academic year is now open. All students must complete registration by September 20, 2026.', category:'Academic', publishDate:'2026-09-01', audience:'Students', author:'Registrar Office', createdAt:now, updatedAt:now },
     { id:id('ann',2), title:'Midterm Examination Schedule Published', description:'The midterm examination schedule for all departments has been published. Please check your department notice board and the timetable section.', category:'Examination', publishDate:'2026-10-25', audience:'Everyone', author:'Academic Dean', createdAt:now, updatedAt:now },
@@ -319,5 +355,5 @@ export function createSeedData(): AppData {
     { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
   ]
 
-  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], settings }
+  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, admissions, studentDocuments, transfers, materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], settings }
 }

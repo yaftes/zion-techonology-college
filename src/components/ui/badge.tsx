@@ -15,9 +15,9 @@ export function Badge({ children, variant='default', className }: { children: Re
 
 export function statusVariant(status: string): keyof typeof styles {
   const s = status.toLowerCase()
-  if (['active','paid','present','completed','available','scheduled'].includes(s)) return 'success'
-  if (['pending','late','partial','on leave','maintenance'].includes(s)) return 'warning'
-  if (['inactive','absent','withdrawn','cancelled','danger','overdue'].includes(s)) return 'danger'
-  if (['excused','info'].includes(s)) return 'info'
+  if (['active','paid','present','completed','available','scheduled','accepted','verified','returned'].includes(s)) return 'success'
+  if (['pending','late','partial','on leave','maintenance','under review','missing','borrowed'].includes(s)) return 'warning'
+  if (['inactive','absent','withdrawn','cancelled','danger','overdue','rejected','suspended','lost','damaged','unpaid'].includes(s)) return 'danger'
+  if (['excused','info','graduated','live'].includes(s)) return 'info'
   return 'muted'
 }

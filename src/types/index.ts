@@ -1,6 +1,6 @@
 export type Status = 'Active' | 'Inactive'
 export type Gender = 'Male' | 'Female'
-export type EnrollmentStatus = 'Active' | 'Pending' | 'Completed' | 'Withdrawn'
+export type EnrollmentStatus = 'Active' | 'Pending' | 'Completed' | 'Withdrawn' | 'Suspended' | 'Graduated'
 export type EmploymentStatus = 'Active' | 'On Leave' | 'Inactive'
 export type PaymentStatus = 'Paid' | 'Partial' | 'Pending'
 export type PaymentMethod = 'Cash' | 'Bank Transfer' | 'Mobile Money'
@@ -33,6 +33,8 @@ export interface Student extends BaseEntity {
   dateOfBirth: string; nationality: string; photo?: string; email: string; phone: string; address: string;
   departmentId: string; programId: string; academicYear: string; semester: string; enrollmentDate: string; status: EnrollmentStatus;
   emergencyName: string; emergencyRelation: string; emergencyPhone: string;
+  guardianName?: string; guardianRelation?: string; guardianPhone?: string;
+  previousSchool?: string; previousQualification?: string; previousCompletionYear?: string;
 }
 export interface Teacher extends BaseEntity {
   teacherId: string; firstName: string; middleName: string; lastName: string; gender: Gender; password: string;
@@ -55,7 +57,7 @@ export interface Course extends BaseEntity {
   creditHours: number; semester: string; academicYear: string; teacherId?: string; status: Status;
 }
 export interface Enrollment extends BaseEntity {
-  studentId: string; courseId: string; programId: string; academicYear: string; semester: string; enrollmentDate: string; status: EnrollmentStatus;
+  studentId: string; courseId: string; programId: string; academicYear: string; semester: string; enrollmentDate: string; status: EnrollmentStatus; section?: string;
 }
 export interface AttendanceRecord extends BaseEntity {
   date: string; courseId: string; departmentId: string; studentId: string; status: AttendanceStatus; note?: string;
@@ -198,7 +200,40 @@ export interface OnlineClass extends BaseEntity {
   semester: string
 }
 
+export type AdmissionStatus = 'Pending' | 'Under Review' | 'Accepted' | 'Rejected'
+
+export interface AdmissionApplication extends BaseEntity {
+  applicationId: string
+  firstName: string; middleName: string; lastName: string; gender: Gender; dateOfBirth: string; nationality: string
+  email: string; phone: string; address: string
+  departmentId: string; programId: string; academicYear: string
+  appliedDate: string
+  status: AdmissionStatus
+  note?: string
+}
+
+export interface StudentDocument extends BaseEntity {
+  studentId: string
+  type: string
+  name: string
+  submittedDate: string
+  status: 'Verified' | 'Pending' | 'Missing' | 'Rejected'
+  remarks?: string
+  fileName?: string
+  fileData?: string
+}
+
+export interface StudentTransfer extends BaseEntity {
+  studentId: string
+  fromProgramId: string
+  toProgramId: string
+  reason: string
+  date: string
+  status: 'Completed'
+}
+
 export interface AppData {
+  admissions: AdmissionApplication[]; studentDocuments: StudentDocument[]; transfers: StudentTransfer[];
   books: Book[]; borrowRecords: BorrowRecord[];
   materials: CourseMaterial[]; assignments: Assignment[]; submissions: AssignmentSubmission[];
   onlineClasses: OnlineClass[];
