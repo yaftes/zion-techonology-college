@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Pencil, Trash2, Eye, Download, Upload, FileSpreadsheet, Printer, IdCard } from 'lucide-react'
+import { Plus, Pencil, Trash2, Eye, Download, Upload, FileSpreadsheet, Printer, IdCard, UserCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -12,8 +12,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { downloadCSV, downloadExcel, printReportPDF, printDocument, parseSpreadsheetFile, readImageFile, uid, formatDate } from '@/lib/utils'
-import type { Student } from '@/types'
+import { Card, CardContent } from '@/components/ui/card'
+import { downloadCSV, downloadExcel, printReportPDF, printDocument, parseSpreadsheetFile, readImageFile, uid, formatDate, generateTempPassword } from '@/lib/utils'
+import type { Student, Parent } from '@/types'
 
 const STUDENT_STATUSES = ['Active', 'Pending', 'Suspended', 'Withdrawn', 'Completed', 'Graduated']
 
@@ -22,7 +23,7 @@ const empty = {
   departmentId: '', programId: '', academicYear: '2026/2027', semester: 'Semester I', enrollmentDate: new Date().toISOString().slice(0, 10),
   status: 'Active', photo: '',
   emergencyName: '', emergencyRelation: '', emergencyPhone: '',
-  guardianName: '', guardianRelation: '', guardianPhone: '',
+  guardianName: '', guardianRelation: '', guardianPhone: '', guardianEmail: '',
   previousSchool: '', previousQualification: '', previousCompletionYear: '',
 }
 
@@ -36,7 +37,7 @@ const importHeaders = [
 const normalizeKey = (k: string) => String(k).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
 
 export function StudentsPage() {
-  const { students, departments, programs, settings, add, update, remove } = useAppStore()
+  const { students, departments, programs, parents, settings, add, update, remove } = useAppStore()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Student | null>(null)
@@ -48,6 +49,7 @@ export function StudentsPage() {
   const [statusFilter, setStatusFilter] = useState('')
   const [genderFilter, setGenderFilter] = useState('')
   const [yearFilter, setYearFilter] = useState('')
+  const [credentialsDialog, setCredentialsDialog] = useState<{ studentName: string; studentId: string; parentName: string; email: string; password: string; isNew: boolean } | null>(null)
 
   const filtered = useMemo(() => students.filter(s =>
     (!deptFilter || s.departmentId === deptFilter) && (!statusFilter || s.status === statusFilter) && (!genderFilter || s.gender === genderFilter) && (!yearFilter || s.academicYear === yearFilter)
@@ -71,16 +73,63 @@ export function StudentsPage() {
     try { const photo = await readImageFile(file); setForm((f: any) => ({ ...f, photo })) } catch { toast.error('Could not read the selected photo.') }
   }
 
+  const createOrLinkParent = (student: Student) => {
+    const guardianName = form.guardianName?.trim()
+    const guardianEmail = form.guardianEmail?.trim()
+    const guardianRelation = form.guardianRelation?.trim() || 'Guardian'
+    const guardianPhone = form.guardianPhone?.trim()
+    if (!guardianName || !guardianEmail) return
+
+
+    const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLowerCase())
+    if (existing) {
+
+      if (!existing.studentIds.includes(student.id)) {
+        update('parents', existing.id, { studentIds: [...existing.studentIds, student.id] })
+        toast.info(`${guardianName} already has a parent account — ${student.firstName} linked to it.`)
+      }
+    } else {
+
+      const tempPassword = generateTempPassword()
+      const nextParentNum = 1001 + parents.length
+      const parent: Parent = {
+        id: uid('par'), parentId: `ZTC-P-${nextParentNum}`,
+        fullName: guardianName, email: guardianEmail,
+        phone: guardianPhone || '', password: tempPassword,
+        studentIds: [student.id], relationship: guardianRelation,
+        address: form.address || '',
+        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+      }
+      add('parents', parent)
+
+      setCredentialsDialog({
+        studentName: `${student.firstName} ${student.lastName}`,
+        studentId: student.studentId,
+        parentName: guardianName,
+        email: guardianEmail,
+        password: tempPassword,
+        isNew: true,
+      })
+    }
+  }
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.firstName || !form.lastName || !form.email || !form.departmentId || !form.programId) { toast.error('Please fill all required fields.'); return }
     if (editing) {
       update('students', editing.id, form)
+
+      if (form.guardianEmail && form.guardianEmail !== editing.guardianEmail) {
+        createOrLinkParent({ ...editing, ...form })
+      }
       toast.success('Student updated successfully.')
     } else {
       const student: Student = { ...form, id: uid('stu'), studentId: nextStudentId(students), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
       add('students', student)
-      toast.success(`Student registered successfully with ID ${student.studentId}.`)
+      createOrLinkParent(student)
+      if (!form.guardianEmail) {
+        toast.success(`Student registered with ID ${student.studentId}.`)
+      }
     }
     setOpen(false)
   }
@@ -277,6 +326,7 @@ export function StudentsPage() {
                 <div><Label>Guardian Name</Label><Input value={form.guardianName} onChange={e => setForm({ ...form, guardianName: e.target.value })} /></div>
                 <div><Label>Guardian Relationship</Label><Input value={form.guardianRelation} onChange={e => setForm({ ...form, guardianRelation: e.target.value })} /></div>
                 <div><Label>Guardian Phone</Label><Input value={form.guardianPhone} onChange={e => setForm({ ...form, guardianPhone: e.target.value })} /></div>
+                <div className="sm:col-span-3"><Label>Guardian Email <span className="text-muted-foreground font-normal">(creates a parent portal account)</span></Label><Input type="email" value={form.guardianEmail} onChange={e => setForm({ ...form, guardianEmail: e.target.value })} placeholder="guardian@example.com" /></div>
                 <div><Label>Previous School</Label><Input value={form.previousSchool} onChange={e => setForm({ ...form, previousSchool: e.target.value })} /></div>
                 <div><Label>Previous Qualification</Label><Input value={form.previousQualification} onChange={e => setForm({ ...form, previousQualification: e.target.value })} /></div>
                 <div><Label>Completion Year</Label><Input value={form.previousCompletionYear} onChange={e => setForm({ ...form, previousCompletionYear: e.target.value })} placeholder="e.g. 2024" /></div>
@@ -325,6 +375,39 @@ export function StudentsPage() {
         <DialogContent className="max-w-md">
           <DialogHeader><div><DialogTitle>Delete Student</DialogTitle><DialogDescription>This action cannot be undone. The student record will be removed from local storage.</DialogDescription></div><DialogClose onClose={() => setConfirmId(null)} /></DialogHeader>
           <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setConfirmId(null)}>Cancel</Button><Button variant="destructive" onClick={onDelete}>Delete</Button></div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!credentialsDialog} onOpenChange={(v) => !v && setCredentialsDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><div><DialogTitle>Parent Portal Account Created</DialogTitle><DialogDescription>Give these credentials to the guardian. They can change their password after first login.</DialogDescription></div><DialogClose onClose={() => setCredentialsDialog(null)} /></DialogHeader>
+          {credentialsDialog && (
+            <div className="space-y-4">
+              <Card className="border-emerald-200 bg-emerald-50 dark:bg-emerald-950/20">
+                <CardContent className="p-4 space-y-2 text-sm">
+                  <div className="flex items-center gap-2 mb-2 text-emerald-700 dark:text-emerald-300 font-medium"><UserCheck size={18} />Account created successfully</div>
+                  <div className="grid grid-cols-[120px_1fr] gap-y-2">
+                    <span className="text-muted-foreground">Student</span><span className="font-medium">{credentialsDialog.studentName} ({credentialsDialog.studentId})</span>
+                    <span className="text-muted-foreground">Guardian</span><span className="font-medium">{credentialsDialog.parentName}</span>
+                    <span className="text-muted-foreground">Login Email</span><span className="font-mono font-medium">{credentialsDialog.email}</span>
+                    <span className="text-muted-foreground">Temp Password</span>
+                    <span className="font-mono font-bold text-lg tracking-widest text-primary">{credentialsDialog.password}</span>
+                  </div>
+                </CardContent>
+              </Card>
+              <p className="text-xs text-muted-foreground">This password is stored in local storage. The guardian should change it after their first login via the parent portal settings.</p>
+              <div className="flex justify-end gap-2 border-t pt-4">
+                <Button variant="outline" onClick={() => {
+                  const esc = (v: string) => v.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                  const win = window.open('', '_blank')
+                  if (!win) return
+                  win.document.write(`<!doctype html><html><head><title>Parent Portal Credentials</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h2{font-size:18px;margin:0 0 4px}p{color:#555;font-size:13px;margin:0 0 20px}table{border-collapse:collapse;font-size:14px}td{padding:6px 16px 6px 0;vertical-align:top}td:first-child{color:#666;white-space:nowrap}.pw{font-size:24px;font-weight:700;letter-spacing:4px;color:#1d4ed8}</style></head><body><h2>Zion Technology College — Parent Portal</h2><p>Login credentials — please keep this slip safe.</p><table><tr><td>Student</td><td>${esc(credentialsDialog.studentName)} (${esc(credentialsDialog.studentId)})</td></tr><tr><td>Guardian</td><td>${esc(credentialsDialog.parentName)}</td></tr><tr><td>Login Email</td><td>${esc(credentialsDialog.email)}</td></tr><tr><td>Temporary Password</td><td class="pw">${esc(credentialsDialog.password)}</td></tr></table><p style="margin-top:24px;font-size:12px;color:#888">Change your password after first login at the parent portal settings.</p></body></html>`)
+                  win.document.close(); win.focus(); win.print()
+                }}><Printer size={15} />Print Slip</Button>
+                <Button onClick={() => setCredentialsDialog(null)}>Done</Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

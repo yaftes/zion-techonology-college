@@ -7,19 +7,21 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button'
 import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp, Bell, ClipboardList, UserPlus, FileText, ArrowLeftRight, FileCheck2, ClipboardCheck, Briefcase } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area, Legend } from 'recharts'
+import { Avatar } from '@/components/common/Avatar'
 import { formatCurrency, formatDate, percent } from '@/lib/utils'
 import { Badge, statusVariant } from '@/components/ui/badge'
 
 const COLORS = ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#dc2626', '#0891b2']
 
 export function DashboardPage() {
-  const { students, teachers, admins, courses, departments, programs, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, admissions, transfers, studentDocuments, fees, discounts, invoices, staffAttendance, settings } = useAppStore()
+  const { students, teachers, admins, courses, departments, programs, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, admissions, transfers, studentDocuments, fees, discounts, invoices, staffAttendance, parents, settings } = useAppStore()
 
   const session = settings.currentSession
   const isStudent = session?.role === 'Student'
   const isTeacher = session?.role === 'Teacher'
   const isRegistrar = session?.role === 'Registrar'
   const isHR = session?.role === 'Institution Administrator'
+  const isParent = session?.role === 'Parent'
   const navigate = useNavigate()
 
   const getDept = (id: string) => departments.find(d => d.id === id)?.name || '—'
@@ -86,7 +88,7 @@ export function DashboardPage() {
   }, [isTeacher, session, courses, enrollments, students, timetables, examinations, attendance, grades])
 
   const adminStats = useMemo(() => {
-    if (isStudent || isTeacher || isRegistrar || isHR) return null
+    if (isStudent || isTeacher || isRegistrar || isHR || isParent) return null
     const today = '2026-10-31'
     const todayAtt = attendance.filter(a => a.date === today)
     const present = todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length
@@ -567,7 +569,7 @@ export function DashboardPage() {
     const onLeave = allStaff.filter(s => s.status === 'On Leave').length
     const inactive = allStaff.filter(s => s.status === 'Inactive').length
 
-    // "New employees" = hired within the last 12 months relative to latest hire date
+
     const latestHire = allStaff.reduce((m, s) => (s.employmentDate > m ? s.employmentDate : m), '0000-00-00')
     const newCutoff = new Date(new Date(latestHire).getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const newEmployees = allStaff.filter(s => s.employmentDate >= newCutoff)
@@ -575,13 +577,13 @@ export function DashboardPage() {
     const totalTeachers = teachers.length
     const activeTeachers = teachers.filter(t => t.status === 'Active').length
 
-    // Department breakdown: teacher count per dept
+
     const deptBreakdown = departments.map(d => ({
       dept: d.name, teachers: teachers.filter(t => t.departmentId === d.id).length,
       active: teachers.filter(t => t.departmentId === d.id && t.status === 'Active').length,
     })).filter(r => r.teachers > 0).sort((a, b) => b.teachers - a.teachers)
 
-    // Teacher attendance from staffAttendance records
+
     const teacherAttendance = staffAttendance.filter(a => a.staffType === 'Teacher')
     const latestAttDate = teacherAttendance.reduce((m, a) => (a.date > m ? a.date : m), '')
     const latestDateRecords = teacherAttendance.filter(a => a.date === latestAttDate)
@@ -590,7 +592,7 @@ export function DashboardPage() {
     const attLeave = latestDateRecords.filter(a => a.status === 'Leave').length
     const attRate = latestDateRecords.length ? percent(attPresent, latestDateRecords.length) : 0
 
-    // Last 7 days attendance rate chart
+
     const dates = [...new Set(teacherAttendance.map(a => a.date))].sort().slice(-7)
     const attendanceTrend = dates.map(date => {
       const recs = teacherAttendance.filter(a => a.date === date)
@@ -598,14 +600,13 @@ export function DashboardPage() {
       return { date: date.slice(5), rate: recs.length ? percent(present, recs.length) : 0, present, total: recs.length }
     })
 
-    // Recent staff registrations (new hires sorted by createdAt desc)
+
     const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 6)
 
     return { allStaff, totalEmployees, activeEmployees, onLeave, inactive, newEmployees, totalTeachers, activeTeachers, deptBreakdown, latestAttDate, attPresent, attAbsent, attLeave, attRate, latestDateRecords, attendanceTrend, recentHires }
   }, [isHR, teachers, admins, departments, staffAttendance])
 
-  if (isHR && hrData) {
-    const { totalEmployees, activeEmployees, onLeave, newEmployees, totalTeachers, activeTeachers, deptBreakdown, latestAttDate, attPresent, attAbsent, attLeave, attRate, attendanceTrend, recentHires } = hrData
+  if (isHR && hrData) {    const { totalEmployees, activeEmployees, onLeave, newEmployees, totalTeachers, activeTeachers, deptBreakdown, latestAttDate, attPresent, attAbsent, attLeave, attRate, attendanceTrend, recentHires } = hrData
 
     return (
       <div className="space-y-6">
@@ -616,7 +617,7 @@ export function DashboardPage() {
           action={<Button onClick={() => navigate('/hr')}><Users size={16} />Open HR Office</Button>}
         />
 
-        {/* Summary Cards */}
+        {}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard title="Total Employees" value={totalEmployees} icon={Users} tone="blue" />
           <StatCard title="Active Employees" value={activeEmployees} icon={Users} tone="green" />
@@ -624,7 +625,7 @@ export function DashboardPage() {
           <StatCard title="New Employees (12 mo.)" value={newEmployees.length} icon={UserPlus} tone="violet" />
         </div>
 
-        {/* Teacher Stats + Dept Breakdown */}
+        {}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <StatCard title="Total Teachers" value={totalTeachers} icon={GraduationCap} tone="blue" />
           <StatCard title="Active Teachers" value={activeTeachers} icon={GraduationCap} tone="green" />
@@ -632,7 +633,7 @@ export function DashboardPage() {
         </div>
 
         <div className="grid gap-4 xl:grid-cols-2">
-          {/* Teacher Attendance Today */}
+          {}
           <Card>
             <CardHeader>
               <CardTitle>Teacher Attendance</CardTitle>
@@ -683,7 +684,7 @@ export function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Active Department Teacher Counts */}
+          {}
           <Card>
             <CardHeader>
               <CardTitle>Active Teachers per Department</CardTitle>
@@ -712,7 +713,7 @@ export function DashboardPage() {
         </div>
 
         <div className="grid gap-4 xl:grid-cols-2">
-          {/* Recent / New Hires */}
+          {}
           <Card>
             <CardHeader>
               <CardTitle>Recent Staff</CardTitle>
@@ -734,7 +735,7 @@ export function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* New Employees This Year */}
+          {}
           <Card>
             <CardHeader>
               <CardTitle>New Employees (last 12 months)</CardTitle>
@@ -835,6 +836,149 @@ export function DashboardPage() {
             </CardContent>
           </Card>
         </div>
+      </div>
+    )
+  }
+
+  if (isParent) {
+    const parent = parents.find(p => p.id === session?.userId)
+    const linkedStudents = students.filter(s => parent?.studentIds.includes(s.id))
+    const relevantAnnouncements = announcements.filter(a => a.audience === 'Everyone' || a.audience === 'Students').slice(0, 4)
+
+    const childSummaries = linkedStudents.map(child => {
+      const myEnrollments = enrollments.filter(e => e.studentId === child.id)
+      const myCourseIds = myEnrollments.map(e => e.courseId)
+      const myAttendance = attendance.filter(a => a.studentId === child.id)
+      const attPresent = myAttendance.filter(a => a.status === 'Present' || a.status === 'Late').length
+      const attRate = percent(attPresent, myAttendance.length || 1)
+      const myGrades = grades.filter(g => g.studentId === child.id)
+      const myPayments = payments.filter(p => p.studentId === child.id)
+      const totalPaid = myPayments.filter(p => p.status !== 'Pending').reduce((s, p) => s + p.amount, 0)
+      const billed = invoices.filter(i => i.studentId === child.id).reduce((t, i) => t + i.netAmount + i.penaltyAmount, 0)
+      const feeBase = fees.filter(f => !f.programId || f.programId === child.programId).reduce((t, f) => t + f.amount, 0)
+      const feeDiscount = discounts.filter(d => d.studentId === child.id && d.status === 'Active').reduce((t, d) => t + (d.isPercentage ? Math.round(feeBase * d.amount / 100) : d.amount), 0)
+      const totalBilled = billed > 0 ? billed : Math.max(0, feeBase - feeDiscount)
+      const balance = Math.max(0, totalBilled - totalPaid)
+      const myUpcomingExams = examinations.filter(e => myCourseIds.includes(e.courseId) && e.status === 'Scheduled').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3)
+      const gpa = myGrades.length ? Math.min(4, Math.round((myGrades.reduce((s, g) => { const ex = examinations.find(e => e.id === g.examId); return s + (ex ? (g.marks / ex.maxMarks) * 100 : 0) }, 0) / myGrades.length / 25) * 100) / 100) : 0
+      return { child, attRate, attPresent, totalSessions: myAttendance.length, balance, totalBilled, totalPaid, myUpcomingExams, gpa, enrolledCount: myCourseIds.length }
+    })
+
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Parent Dashboard" description={parent ? `Welcome, ${parent.fullName}` : ''} breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]}
+          action={<Button onClick={() => navigate('/parent')}><GraduationCap size={16} />View Full Portal</Button>} />
+
+        {}
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {childSummaries.map(({ child, attRate, totalSessions, balance, totalBilled, totalPaid, gpa, enrolledCount }) => (
+            <Card key={child.id} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/parent')}>
+              <CardContent className="p-5 space-y-3">
+                <div className="flex items-center gap-3">
+                  <Avatar name={`${child.firstName} ${child.lastName}`} src={child.photo} size={48} className="shrink-0" />
+                  <div className="min-w-0"><p className="font-semibold truncate">{child.firstName} {child.lastName}</p><p className="text-xs text-muted-foreground">{child.studentId}</p><Badge variant={statusVariant(child.status)}>{child.status}</Badge></div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="rounded-lg bg-muted/40 p-2"><p className="text-xs text-muted-foreground">Courses</p><p className="font-semibold">{enrolledCount}</p></div>
+                  <div className={`rounded-lg p-2 ${attRate >= 75 ? 'bg-emerald-50 dark:bg-emerald-950/20' : 'bg-red-50 dark:bg-red-950/20'}`}><p className="text-xs text-muted-foreground">Attendance</p><p className={`font-semibold ${attRate >= 75 ? 'text-emerald-600' : 'text-red-600'}`}>{attRate}%</p></div>
+                  <div className="rounded-lg bg-muted/40 p-2"><p className="text-xs text-muted-foreground">GPA</p><p className="font-semibold">{gpa.toFixed(2)}</p></div>
+                  <div className={`rounded-lg p-2 ${balance > 0 ? 'bg-amber-50 dark:bg-amber-950/20' : 'bg-emerald-50 dark:bg-emerald-950/20'}`}><p className="text-xs text-muted-foreground">Balance</p><p className={`font-semibold ${balance > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>{formatCurrency(balance)}</p></div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-xs text-muted-foreground mb-1"><span>Attendance</span><span>{attRate}%</span></div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${attRate >= 75 ? 'bg-emerald-500' : 'bg-red-500'}`} style={{ width: `${attRate}%` }} /></div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+          {childSummaries.length === 0 && <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No linked children found. Contact the registrar to link your children.</CardContent></Card>}
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          {}
+          <Card>
+            <CardHeader><CardTitle>Attendance Summaries</CardTitle><CardDescription>Attendance rate across all linked children.</CardDescription></CardHeader>
+            <CardContent className="space-y-3">
+              {childSummaries.map(({ child, attRate, attPresent, totalSessions }) => (
+                <div key={child.id} className="space-y-1">
+                  <div className="flex justify-between text-sm"><span className="font-medium">{child.firstName} {child.lastName}</span><span className="text-muted-foreground">{attPresent}/{totalSessions} · {attRate}%</span></div>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full transition-all ${attRate >= 75 ? 'bg-emerald-500' : 'bg-red-500'}`} style={{ width: `${attRate}%` }} /></div>
+                  {attRate < 75 && <p className="text-xs text-red-600">Below minimum 75% attendance</p>}
+                </div>
+              ))}
+              {childSummaries.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No attendance data.</p>}
+            </CardContent>
+          </Card>
+
+          {}
+          <Card>
+            <CardHeader><CardTitle>Academic Performance</CardTitle><CardDescription>Estimated GPA per child.</CardDescription></CardHeader>
+            <CardContent className="space-y-3">
+              {childSummaries.map(({ child, gpa }) => (
+                <div key={child.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                  <div><p className="text-sm font-medium">{child.firstName} {child.lastName}</p><p className="text-xs text-muted-foreground">{child.studentId} · {departments.find(d => d.id === child.departmentId)?.name || '—'}</p></div>
+                  <div className="text-right"><p className="text-lg font-semibold">{gpa.toFixed(2)}</p><p className="text-xs text-muted-foreground">/ 4.00</p></div>
+                </div>
+              ))}
+              {childSummaries.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No grade data.</p>}
+            </CardContent>
+          </Card>
+
+          {}
+          <Card>
+            <CardHeader><CardTitle>Payment Status</CardTitle><CardDescription>Fee balances for all linked children.</CardDescription></CardHeader>
+            <CardContent className="space-y-3">
+              {childSummaries.map(({ child, balance, totalBilled, totalPaid }) => (
+                <div key={child.id} className="border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                  <div className="flex items-center justify-between mb-1"><p className="text-sm font-medium">{child.firstName} {child.lastName}</p><Badge variant={balance > 0 ? 'warning' : 'success'}>{balance > 0 ? 'Outstanding' : 'Paid'}</Badge></div>
+                  <div className="grid grid-cols-3 gap-2 text-xs text-muted-foreground">
+                    <div>Billed: <span className="font-medium text-foreground">{formatCurrency(totalBilled)}</span></div>
+                    <div>Paid: <span className="font-medium text-emerald-600">{formatCurrency(totalPaid)}</span></div>
+                    <div>Balance: <span className={`font-medium ${balance > 0 ? 'text-amber-600' : 'text-emerald-600'}`}>{formatCurrency(balance)}</span></div>
+                  </div>
+                </div>
+              ))}
+              {childSummaries.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No payment data.</p>}
+            </CardContent>
+          </Card>
+
+          {}
+          <Card>
+            <CardHeader><CardTitle>School Announcements</CardTitle><CardDescription>Latest from Zion Technology College.</CardDescription></CardHeader>
+            <CardContent className="space-y-3">
+              {relevantAnnouncements.map(a => (
+                <div key={a.id} className="border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                  <div className="flex items-center gap-2 mb-1"><Badge variant="info">{a.category}</Badge><span className="text-xs text-muted-foreground">{formatDate(a.publishDate)}</span></div>
+                  <p className="text-sm font-medium">{a.title}</p>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{a.description}</p>
+                </div>
+              ))}
+              {relevantAnnouncements.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No announcements.</p>}
+            </CardContent>
+          </Card>
+        </div>
+
+        {}
+        {childSummaries.some(c => c.myUpcomingExams.length > 0) && (
+          <Card>
+            <CardHeader><CardTitle>Upcoming Examinations</CardTitle><CardDescription>Scheduled exams for your children's courses.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead><tr className="border-b border-border text-left text-muted-foreground"><th className="py-2 pr-4">Child</th><th className="py-2 pr-4">Exam</th><th className="py-2 pr-4">Course</th><th className="py-2 pr-4">Type</th><th className="py-2">Date</th></tr></thead>
+                  <tbody>
+                    {childSummaries.flatMap(({ child, myUpcomingExams }) =>
+                      myUpcomingExams.map(e => {
+                        const c = courses.find(x => x.id === e.courseId)
+                        return <tr key={`${child.id}-${e.id}`} className="border-b border-border/60"><td className="py-2.5 pr-4 font-medium">{child.firstName}</td><td className="py-2.5 pr-4">{e.name}</td><td className="py-2.5 pr-4">{c?.code} - {c?.name}</td><td className="py-2.5 pr-4"><Badge variant="info">{e.type}</Badge></td><td className="py-2.5">{formatDate(e.date)}</td></tr>
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
     )
   }

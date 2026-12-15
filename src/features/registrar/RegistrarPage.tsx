@@ -13,8 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { formatDate, uid, downloadCSV, downloadExcel, printReportPDF, readImageFile } from '@/lib/utils'
-import type { AdmissionApplication, StudentDocument, Student, Enrollment } from '@/types'
+import { formatDate, uid, downloadCSV, downloadExcel, printReportPDF, readImageFile, generateTempPassword } from '@/lib/utils'
+import type { AdmissionApplication, StudentDocument, Student, Enrollment, Parent } from '@/types'
 
 const DOC_TYPES = ['Transcript', 'Grade 12 Certificate', 'Grade 8 Certificate', 'ID Copy', 'Photo', 'Medical Form', 'Other']
 const emptyApplication = { firstName: '', middleName: '', lastName: '', gender: 'Male', dateOfBirth: '', nationality: 'Ethiopian', email: '', phone: '', address: '', departmentId: '', programId: '', academicYear: '2026/2027', status: 'Pending', note: '' }
@@ -22,7 +22,7 @@ const emptyDocument = { studentId: '', type: 'Transcript', name: '', submittedDa
 
 export function RegistrarPage() {
   const navigate = useNavigate()
-  const { students, departments, programs, courses, enrollments, admissions, studentDocuments, transfers, settings, add, update, remove } = useAppStore()
+  const { students, departments, programs, courses, enrollments, admissions, studentDocuments, transfers, settings, parents, add, update, remove } = useAppStore()
 
   const [tab, setTab] = useState<'overview' | 'admissions' | 'classes' | 'transfers' | 'documents' | 'reports'>('overview')
   const [appOpen, setAppOpen] = useState(false)
@@ -92,6 +92,28 @@ export function RegistrarPage() {
     }
     add('students', student)
     update('admissions', app.id, { status: 'Accepted' })
+
+
+    if ((app as any).guardianEmail) {
+      const guardianEmail = (app as any).guardianEmail
+      const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLowerCase())
+      if (existing) {
+        if (!existing.studentIds.includes(student.id)) update('parents', existing.id, { studentIds: [...existing.studentIds, student.id] })
+      } else {
+        const tempPassword = generateTempPassword()
+        const parent: Parent = {
+          id: uid('par'), parentId: `ZTC-P-${1001 + parents.length}`,
+          fullName: (app as any).guardianName || app.firstName + ' Guardian',
+          email: guardianEmail, phone: app.phone, password: tempPassword,
+          studentIds: [student.id], relationship: (app as any).guardianRelation || 'Guardian', address: app.address,
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        }
+        add('parents', parent)
+        toast.success(`${app.firstName} ${app.lastName} registered (${student.studentId}). Parent account: ${guardianEmail} / ${tempPassword}`)
+        return
+      }
+    }
+
     toast.success(`${app.firstName} ${app.lastName} registered with student ID ${student.studentId}.`)
   }
 

@@ -34,7 +34,7 @@ export interface Student extends BaseEntity {
   dateOfBirth: string; nationality: string; photo?: string; email: string; phone: string; address: string;
   departmentId: string; programId: string; academicYear: string; semester: string; enrollmentDate: string; status: EnrollmentStatus;
   emergencyName: string; emergencyRelation: string; emergencyPhone: string;
-  guardianName?: string; guardianRelation?: string; guardianPhone?: string;
+  guardianName?: string; guardianRelation?: string; guardianPhone?: string; guardianEmail?: string;
   previousSchool?: string; previousQualification?: string; previousCompletionYear?: string;
 }
 export interface Teacher extends BaseEntity {
@@ -203,6 +203,17 @@ export interface OnlineClass extends BaseEntity {
   semester: string
 }
 
+export interface Parent extends BaseEntity {
+  parentId: string
+  fullName: string
+  email: string
+  phone: string
+  password: string
+  studentIds: string[]
+  relationship: string
+  address?: string
+}
+
 export type AdmissionStatus = 'Pending' | 'Under Review' | 'Accepted' | 'Rejected'
 
 export interface AdmissionApplication extends BaseEntity {
@@ -257,6 +268,7 @@ export interface StaffAttendanceRecord extends BaseEntity {
 export interface AppData {
   admissions: AdmissionApplication[]; studentDocuments: StudentDocument[]; transfers: StudentTransfer[];
   staffQualifications: StaffQualification[]; staffAttendance: StaffAttendanceRecord[];
+  parents: Parent[];
   books: Book[]; borrowRecords: BorrowRecord[];
   materials: CourseMaterial[]; assignments: Assignment[]; submissions: AssignmentSubmission[];
   onlineClasses: OnlineClass[];

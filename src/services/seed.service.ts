@@ -1,4 +1,4 @@
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord, Parent } from '@/types'
 
 const id = (p: string, n: number) => `${p}-${String(n).padStart(4,'0')}`
 const now = '2026-09-01T08:00:00.000Z'
@@ -162,9 +162,9 @@ export function createSeedData(): AppData {
       })
     }
   }
-  // ensure 80+ (already ~90-120)
 
-  // Attendance: generate for recent 10 class days for first 12 courses, 10 students per course
+
+
   const attendance: AttendanceRecord[] = []
   const classDays = ['2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24','2026-10-27','2026-10-28','2026-10-29','2026-10-30','2026-10-31']
   let at = 1
@@ -344,6 +344,19 @@ export function createSeedData(): AppData {
     })
   })
 
+  const parents: Parent[] = [
+
+    { id:id('par',1), parentId:'ZTC-P-1001', fullName:'Ato Ayalew Bekele Girma',      email:'ayalew.bekele@parent.ziontech.edu.et',   phone:phone(301), password:'parent123', studentIds:[id('stu',1)],             relationship:'Father',  address:'Addis Ababa, Bole',   createdAt:now, updatedAt:now },
+
+    { id:id('par',2), parentId:'ZTC-P-1002', fullName:'W/ro Demissie Haile Tesfaye',  email:'demissie.haile@parent.ziontech.edu.et',  phone:phone(302), password:'parent123', studentIds:[id('stu',2)],             relationship:'Mother',  address:'Addis Ababa, Yeka',   createdAt:now, updatedAt:now },
+
+    { id:id('par',3), parentId:'ZTC-P-1003', fullName:'Ato Fekadu Berhanu Wolde',     email:'fekadu.berhanu@parent.ziontech.edu.et',  phone:phone(303), password:'parent123', studentIds:[id('stu',3), id('stu',4)], relationship:'Uncle',   address:'Adama, Oromia',       createdAt:now, updatedAt:now },
+
+    { id:id('par',4), parentId:'ZTC-P-1004', fullName:'W/ro Haile Endale Bekele',     email:'haile.endale@parent.ziontech.edu.et',    phone:phone(304), password:'parent123', studentIds:[id('stu',5)],             relationship:'Mother',  address:'Hawassa, Sidama',     createdAt:now, updatedAt:now },
+
+    { id:id('par',5), parentId:'ZTC-P-1005', fullName:'W/ro Lemma Getahun Tesfaye',   email:'lemma.getahun@parent.ziontech.edu.et',   phone:phone(305), password:'parent123', studentIds:[id('stu',7), id('stu',8)], relationship:'Aunt',    address:'Bahir Dar, Amhara',   createdAt:now, updatedAt:now },
+  ]
+
   const announcements: Announcement[] = [
     { id:id('ann',1), title:'Registration Open for 2026/2027 Semester I', description:'Registration for Semester I of the 2026/2027 academic year is now open. All students must complete registration by September 20, 2026.', category:'Academic', publishDate:'2026-09-01', audience:'Students', author:'Registrar Office', createdAt:now, updatedAt:now },
     { id:id('ann',2), title:'Midterm Examination Schedule Published', description:'The midterm examination schedule for all departments has been published. Please check your department notice board and the timetable section.', category:'Examination', publishDate:'2026-10-25', audience:'Everyone', author:'Academic Dean', createdAt:now, updatedAt:now },
@@ -383,5 +396,5 @@ export function createSeedData(): AppData {
     { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
   ]
 
-  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, admissions, studentDocuments, transfers, staffQualifications, staffAttendance, materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], settings }
+  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, admissions, studentDocuments, transfers, staffQualifications, staffAttendance, parents, materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], settings }
 }

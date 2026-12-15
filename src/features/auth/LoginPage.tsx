@@ -9,7 +9,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import type { CurrentSession } from '@/types'
 
 export function LoginPage() {
-  const { admins, teachers, students,  settings, login } = useAppStore()
+  const { admins, teachers, students, parents, settings, login } = useAppStore()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -49,7 +49,7 @@ export function LoginPage() {
       return
     }
 
-    // check teachers
+
     const teacher = teachers.find(t => t.email.toLowerCase() === trimEmail && t.password === trimPassword)
     if (teacher) {
       const session: CurrentSession = {
@@ -65,7 +65,7 @@ export function LoginPage() {
       return
     }
 
-    // check students
+
     const student = students.find(s => s.email.toLowerCase() === trimEmail && s.password === trimPassword)
     if (student) {
       const session: CurrentSession = {
@@ -76,6 +76,22 @@ export function LoginPage() {
       }
       login(session)
       toast.success(`Welcome, ${student.firstName}!`)
+      navigate('/')
+      setLoading(false)
+      return
+    }
+
+
+    const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.password === trimPassword)
+    if (parent) {
+      const session: CurrentSession = {
+        userId: parent.id,
+        role: 'Parent',
+        name: parent.fullName,
+        email: parent.email,
+      }
+      login(session)
+      toast.success(`Welcome, ${parent.fullName.split(' ')[1] || parent.fullName}!`)
       navigate('/')
       setLoading(false)
       return
@@ -144,6 +160,7 @@ export function LoginPage() {
               <p><span className="font-medium">Finance Admin:</span> tigist.hailu@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Registrar:</span> mulugeta.assefa@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Institution / HR Admin:</span> aster.tesfaye@ziontech.edu.et / admin123</p>
+              <p><span className="font-medium">Parent:</span> ayalew.bekele@parent.ziontech.edu.et / parent123</p>
               <p><span className="font-medium">Teacher:</span> solomon.haile@ziontech.edu.et / teacher123</p>
               <p><span className="font-medium">Student:</span> abel.ayalew0@student.ziontech.edu.et / student123</p>
             </div>

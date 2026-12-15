@@ -26,6 +26,7 @@ import { AssignmentsPage } from '@/features/assignments/AssignmentsPage'
 import { OnlineClassesPage } from '@/features/online-classes/OnlineClassesPage'
 import { RegistrarPage } from '@/features/registrar/RegistrarPage'
 import { HRPage } from '@/features/hr/HRPage'
+import { ParentPage } from '@/features/parent/ParentPage'
 
 export const router = createBrowserRouter([
   {
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
       { path: 'online-classes', element: <OnlineClassesPage /> },
       { path: 'registrar', element: <RegistrarPage /> },
       { path: 'hr', element: <HRPage /> },
+      { path: 'parent', element: <ParentPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

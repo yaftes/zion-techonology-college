@@ -1,6 +1,7 @@
 export const MODULES: { to: string; label: string }[] = [
   { to: '/', label: 'Dashboard' },
   { to: '/reports', label: 'Financial Reports' },
+  { to: '/parent', label: 'My Children' },
   { to: '/announcements', label: 'Announcements' },
   { to: '/students', label: 'Students' },
   { to: '/teachers', label: 'Teachers' },
@@ -44,7 +45,7 @@ export const DEFAULT_ROLE_ACCESS: Record<string, string[]> = {
   'Department Head': ['/', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
   'Teacher': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/lms', '/assignments', '/online-classes'],
   'Student': ['/', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library', '/lms', '/assignments', '/online-classes'],
-  'Parent': ['/', '/announcements'],
+  'Parent': ['/', '/parent', '/announcements'],
 }
 
 export function effectiveAccess(role: string, overrides?: Record<string, string[]>): string[] {

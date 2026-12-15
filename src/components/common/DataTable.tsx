@@ -9,7 +9,7 @@ export interface Column<T> { key: string; header: string; render?: (row: T) => R
 export function DataTable<T extends { id: string }>({
   data, columns, searchPlaceholder = 'Search...', searchKeys = [], filters = [], actions, pageSize = 10,
 }: {
-  data: T[]; columns: Column<T>[]; searchPlaceholder?: string; searchKeys?: (keyof T | string)[]; 
+  data: T[]; columns: Column<T>[]; searchPlaceholder?: string; searchKeys?: (keyof T | string)[];
   filters?: { key: string; label: string; options: { label: string; value: string }[]; value: string; onChange: (v: string) => void }[];
   actions?: React.ReactNode; pageSize?: number;
 }) {
