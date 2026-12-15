@@ -14,7 +14,7 @@ import { Badge, statusVariant } from '@/components/ui/badge'
 const COLORS = ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#dc2626', '#0891b2']
 
 export function DashboardPage() {
-  const { students, teachers, admins, courses, departments, programs, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, admissions, transfers, studentDocuments, fees, discounts, invoices, staffAttendance, parents, settings } = useAppStore()
+  const { students, teachers, admins, courses, departments, programs, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, admissions, transfers, studentDocuments, fees, discounts, invoices, staffAttendance, parents, books, borrowRecords, settings } = useAppStore()
 
   const session = settings.currentSession
   const isStudent = session?.role === 'Student'
@@ -22,6 +22,7 @@ export function DashboardPage() {
   const isRegistrar = session?.role === 'Registrar'
   const isHR = session?.role === 'Institution Administrator'
   const isParent = session?.role === 'Parent'
+  const isLibrarian = session?.role === 'Librarian'
   const navigate = useNavigate()
 
   const getDept = (id: string) => departments.find(d => d.id === id)?.name || '—'
@@ -88,7 +89,7 @@ export function DashboardPage() {
   }, [isTeacher, session, courses, enrollments, students, timetables, examinations, attendance, grades])
 
   const adminStats = useMemo(() => {
-    if (isStudent || isTeacher || isRegistrar || isHR || isParent) return null
+    if (isStudent || isTeacher || isRegistrar || isHR || isParent || isLibrarian) return null
     const today = '2026-10-31'
     const todayAtt = attendance.filter(a => a.date === today)
     const present = todayAtt.filter(a => a.status === 'Present' || a.status === 'Late').length
@@ -569,22 +570,19 @@ export function DashboardPage() {
     const onLeave = allStaff.filter(s => s.status === 'On Leave').length
     const inactive = allStaff.filter(s => s.status === 'Inactive').length
 
-
-    const latestHire = allStaff.reduce((m, s) => (s.employmentDate > m ? s.employmentDate : m), '0000-00-00')
+const latestHire = allStaff.reduce((m, s) => (s.employmentDate > m ? s.employmentDate : m), '0000-00-00')
     const newCutoff = new Date(new Date(latestHire).getTime() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
     const newEmployees = allStaff.filter(s => s.employmentDate >= newCutoff)
 
     const totalTeachers = teachers.length
     const activeTeachers = teachers.filter(t => t.status === 'Active').length
 
-
-    const deptBreakdown = departments.map(d => ({
+const deptBreakdown = departments.map(d => ({
       dept: d.name, teachers: teachers.filter(t => t.departmentId === d.id).length,
       active: teachers.filter(t => t.departmentId === d.id && t.status === 'Active').length,
     })).filter(r => r.teachers > 0).sort((a, b) => b.teachers - a.teachers)
 
-
-    const teacherAttendance = staffAttendance.filter(a => a.staffType === 'Teacher')
+const teacherAttendance = staffAttendance.filter(a => a.staffType === 'Teacher')
     const latestAttDate = teacherAttendance.reduce((m, a) => (a.date > m ? a.date : m), '')
     const latestDateRecords = teacherAttendance.filter(a => a.date === latestAttDate)
     const attPresent = latestDateRecords.filter(a => a.status === 'Present' || a.status === 'Late').length
@@ -592,16 +590,14 @@ export function DashboardPage() {
     const attLeave = latestDateRecords.filter(a => a.status === 'Leave').length
     const attRate = latestDateRecords.length ? percent(attPresent, latestDateRecords.length) : 0
 
-
-    const dates = [...new Set(teacherAttendance.map(a => a.date))].sort().slice(-7)
+const dates = [...new Set(teacherAttendance.map(a => a.date))].sort().slice(-7)
     const attendanceTrend = dates.map(date => {
       const recs = teacherAttendance.filter(a => a.date === date)
       const present = recs.filter(a => a.status === 'Present' || a.status === 'Late').length
       return { date: date.slice(5), rate: recs.length ? percent(present, recs.length) : 0, present, total: recs.length }
     })
 
-
-    const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 6)
+const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, 6)
 
     return { allStaff, totalEmployees, activeEmployees, onLeave, inactive, newEmployees, totalTeachers, activeTeachers, deptBreakdown, latestAttDate, attPresent, attAbsent, attLeave, attRate, latestDateRecords, attendanceTrend, recentHires }
   }, [isHR, teachers, admins, departments, staffAttendance])
@@ -836,6 +832,286 @@ export function DashboardPage() {
             </CardContent>
           </Card>
         </div>
+      </div>
+    )
+  }
+
+if (isLibrarian) {
+    const totalBooks = books.reduce((s, b) => s + b.totalCopies, 0)
+    const totalAvailable = books.reduce((s, b) => s + b.availableCopies, 0)
+    const totalBorrowed = borrowRecords.filter(r => r.status === 'Borrowed').length
+    const totalOverdue = borrowRecords.filter(r => r.status === 'Overdue').length
+    const totalLost = borrowRecords.filter(r => r.status === 'Lost').length
+    const totalDamaged = borrowRecords.filter(r => r.status === 'Damaged').length
+    const totalFines = borrowRecords.reduce((s, r) => s + (r.fine || 0), 0)
+    const getBookTitle = (id: string) => books.find(b => b.id === id)?.title || 'Unknown'
+    const getSName = (id: string) => { const s = students.find(x => x.id === id); return s ? s.firstName + ' ' + s.lastName : 'Unknown' }
+    const getSCode = (id: string) => students.find(x => x.id === id)?.studentId || 'N/A'
+    const nowMs = Date.now()
+    const syncedForDash = borrowRecords.map(r => {
+      if (r.status === 'Returned' || r.status === 'Lost' || r.status === 'Damaged') return r
+      const due = new Date(r.dueDate).getTime()
+      const isOverdue = nowMs > due
+      const days = isOverdue ? Math.floor((nowMs - due) / (1000 * 60 * 60 * 24)) : 0
+      return { ...r, status: isOverdue ? 'Overdue' as const : 'Borrowed' as const, fine: days * 5 }
+    })
+    const overdueRecords = syncedForDash.filter(r => r.status === 'Overdue').sort((a, b) => a.dueDate < b.dueDate ? -1 : 1).slice(0, 6)
+    const recentReturns = syncedForDash.filter(r => r.status === 'Returned').sort((a, b) => (a.returnDate || '') < (b.returnDate || '') ? 1 : -1).slice(0, 5)
+    const recentBorrows = syncedForDash.filter(r => r.status === 'Borrowed' || r.status === 'Overdue').sort((a, b) => a.borrowDate < b.borrowDate ? 1 : -1).slice(0, 5)
+    const incidents = syncedForDash.filter(r => r.status === 'Lost' || r.status === 'Damaged').sort((a, b) => (a.returnDate || '') < (b.returnDate || '') ? 1 : -1).slice(0, 5)
+    const availabilityRate = totalBooks > 0 ? Math.round((totalAvailable / totalBooks) * 100) : 0
+    const categoryBreakdown = [...new Set(books.map(b => b.category))].map(cat => ({
+      cat, available: books.filter(b => b.category === cat).reduce((s, b) => s + b.availableCopies, 0),
+      total: books.filter(b => b.category === cat).reduce((s, b) => s + b.totalCopies, 0),
+    })).sort((a, b) => b.total - a.total)
+    return (
+      <div className='space-y-6'>
+        <PageHeader title='Librarian Dashboard' description='Library overview, borrow activity, overdue tracking, and incident reports.' breadcrumbs={[{ label: 'Home' }, { label: 'Library Dashboard' }]} action={<Button onClick={() => navigate('/library')}><BookOpen size={16} />Open Library</Button>} />
+        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+          <StatCard title='Total Book Copies' value={totalBooks} icon={BookOpen} tone='blue' />
+          <StatCard title='Available Now' value={totalAvailable} icon={BookOpen} tone='green' />
+          <StatCard title='Currently Borrowed' value={totalBorrowed} icon={TrendingUp} tone='amber' />
+          <StatCard title='Overdue' value={totalOverdue} icon={Bell} tone='rose' />
+        </div>
+        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+          <StatCard title='Lost Books' value={totalLost} icon={Bell} tone='rose' />
+          <StatCard title='Damaged Books' value={totalDamaged} icon={Bell} tone='amber' />
+          <StatCard title='Total Fines (ETB)' value={totalFines} icon={Wallet} tone='violet' />
+          <StatCard title='Availability Rate' value={availabilityRate + '%'} icon={TrendingUp} tone={availabilityRate >= 70 ? 'green' : 'rose'} />
+        </div>
+        <div className='grid gap-4 xl:grid-cols-2'>
+          <Card>
+            <CardHeader><CardTitle>Overdue Books</CardTitle><CardDescription>Books past their due date — oldest first.</CardDescription></CardHeader>
+            <CardContent>
+              {overdueRecords.length === 0 ? <p className='py-6 text-center text-sm text-muted-foreground'>No overdue books.</p> : (
+                <div className='space-y-3'>
+                  {overdueRecords.map(r => (
+                    <div key={r.id} className='flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0'>
+                      <div><p className='text-sm font-medium'>{getBookTitle(r.bookId)}</p><p className='text-xs text-muted-foreground'>{getSName(r.studentId)} · {getSCode(r.studentId)}</p><p className='text-xs text-red-600'>Due: {formatDate(r.dueDate)} · Fine: ETB {r.fine}</p></div>
+                      <Badge variant='danger'>Overdue</Badge>
+                    </div>
+                  ))}
+                  {totalOverdue > 6 && <p className='pt-1 text-center text-xs text-muted-foreground'>+{totalOverdue - 6} more overdue</p>}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Recent Borrow Activity</CardTitle><CardDescription>Latest books issued to students.</CardDescription></CardHeader>
+            <CardContent>
+              {recentBorrows.length === 0 ? <p className='py-6 text-center text-sm text-muted-foreground'>No active borrows.</p> : (
+                <div className='space-y-3'>
+                  {recentBorrows.map(r => (
+                    <div key={r.id} className='flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0'>
+                      <div><p className='text-sm font-medium'>{getBookTitle(r.bookId)}</p><p className='text-xs text-muted-foreground'>{getSName(r.studentId)} · borrowed {formatDate(r.borrowDate)}</p><p className='text-xs text-muted-foreground'>Due: {formatDate(r.dueDate)}</p></div>
+                      <Badge variant={r.status === 'Overdue' ? 'danger' : 'warning'}>{r.status}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Recent Returns</CardTitle><CardDescription>Books returned recently.</CardDescription></CardHeader>
+            <CardContent>
+              {recentReturns.length === 0 ? <p className='py-6 text-center text-sm text-muted-foreground'>No recent returns.</p> : (
+                <div className='space-y-3'>
+                  {recentReturns.map(r => (
+                    <div key={r.id} className='flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0'>
+                      <div><p className='text-sm font-medium'>{getBookTitle(r.bookId)}</p><p className='text-xs text-muted-foreground'>{getSName(r.studentId)} · returned {formatDate(r.returnDate)}</p>{r.fine > 0 && <p className='text-xs text-amber-600'>Fine: ETB {r.fine}</p>}</div>
+                      <Badge variant='success'>Returned</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Lost &amp; Damaged Incidents</CardTitle><CardDescription>Books reported lost or damaged.</CardDescription></CardHeader>
+            <CardContent>
+              {incidents.length === 0 ? <p className='py-6 text-center text-sm text-muted-foreground'>No incidents recorded.</p> : (
+                <div className='space-y-3'>
+                  {incidents.map(r => (
+                    <div key={r.id} className='flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0'>
+                      <div><p className='text-sm font-medium'>{getBookTitle(r.bookId)}</p><p className='text-xs text-muted-foreground'>{getSName(r.studentId)} · reported {formatDate(r.returnDate)}</p><p className='text-xs text-red-600'>Fine: ETB {r.fine}</p></div>
+                      <Badge variant={r.status === 'Lost' ? 'danger' : 'warning'}>{r.status}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+        <Card>
+          <CardHeader><CardTitle>Book Availability by Category</CardTitle><CardDescription>Available vs total copies per category.</CardDescription></CardHeader>
+          <CardContent className='space-y-3'>
+            {categoryBreakdown.map(c => (
+              <div key={c.cat}>
+                <div className='flex justify-between text-sm mb-1'><span className='font-medium'>{c.cat}</span><span className='text-muted-foreground'>{c.available} / {c.total} available</span></div>
+                <div className='h-2 overflow-hidden rounded-full bg-muted'><div className='h-full rounded-full bg-blue-500 transition-all' style={{ width: (c.total > 0 ? Math.round((c.available / c.total) * 100) : 0) + '%' }} /></div>
+              </div>
+            ))}
+            {categoryBreakdown.length === 0 && <p className='py-4 text-center text-sm text-muted-foreground'>No books in catalog.</p>}
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+if (isLibrarian) {
+    const totalBooks = books.reduce((s, b) => s + b.totalCopies, 0)
+    const totalAvailable = books.reduce((s, b) => s + b.availableCopies, 0)
+    const totalBorrowed = borrowRecords.filter(r => r.status === 'Borrowed').length
+    const totalOverdue = borrowRecords.filter(r => r.status === 'Overdue').length
+    const totalLost = borrowRecords.filter(r => r.status === 'Lost').length
+    const totalDamaged = borrowRecords.filter(r => r.status === 'Damaged').length
+    const totalFines = borrowRecords.reduce((s, r) => s + (r.fine || 0), 0)
+    const getBookTitle = (id: string) => books.find(b => b.id === id)?.title || '—'
+    const getSName = (id: string) => { const s = students.find(x => x.id === id); return s ? `${s.firstName} ${s.lastName}` : '—' }
+    const getSCode = (id: string) => students.find(x => x.id === id)?.studentId || '—'
+
+    const now = Date.now()
+    const syncedForDash = borrowRecords.map(r => {
+      if (r.status === 'Returned' || r.status === 'Lost' || r.status === 'Damaged') return r
+      const due = new Date(r.dueDate).getTime()
+      const overdue = now > due
+      const days = overdue ? Math.floor((now - due) / (1000 * 60 * 60 * 24)) : 0
+      return { ...r, status: overdue ? 'Overdue' as const : 'Borrowed' as const, fine: days * 5 }
+    })
+
+    const overdueRecords = syncedForDash.filter(r => r.status === 'Overdue').sort((a, b) => a.dueDate < b.dueDate ? -1 : 1).slice(0, 6)
+    const recentReturns = syncedForDash.filter(r => r.status === 'Returned').sort((a, b) => (a.returnDate || '') < (b.returnDate || '') ? 1 : -1).slice(0, 5)
+    const recentBorrows = syncedForDash.filter(r => r.status === 'Borrowed' || r.status === 'Overdue').sort((a, b) => a.borrowDate < b.borrowDate ? 1 : -1).slice(0, 5)
+    const incidents = syncedForDash.filter(r => r.status === 'Lost' || r.status === 'Damaged').sort((a, b) => (a.returnDate || '') < (b.returnDate || '') ? 1 : -1).slice(0, 5)
+    const availabilityRate = totalBooks > 0 ? Math.round((totalAvailable / totalBooks) * 100) : 0
+    const categoryBreakdown = [...new Set(books.map(b => b.category))].map(cat => ({
+      cat, available: books.filter(b => b.category === cat).reduce((s, b) => s + b.availableCopies, 0),
+      total: books.filter(b => b.category === cat).reduce((s, b) => s + b.totalCopies, 0),
+    })).sort((a, b) => b.total - a.total)
+
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Librarian Dashboard"
+          description="Library overview, borrow activity, overdue tracking, and incident reports."
+          breadcrumbs={[{ label: 'Home' }, { label: 'Library Dashboard' }]}
+          action={<Button onClick={() => navigate('/library')}><BookOpen size={16} />Open Library</Button>}
+        />
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Total Books (copies)" value={totalBooks} icon={BookOpen} tone="blue" />
+          <StatCard title="Available Now" value={totalAvailable} icon={BookOpen} tone="green" />
+          <StatCard title="Currently Borrowed" value={totalBorrowed} icon={TrendingUp} tone="amber" />
+          <StatCard title="Overdue" value={totalOverdue} icon={Bell} tone="rose" />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Lost Books" value={totalLost} icon={Bell} tone="rose" />
+          <StatCard title="Damaged Books" value={totalDamaged} icon={Bell} tone="amber" />
+          <StatCard title="Total Fines (ETB)" value={totalFines} icon={Wallet} tone="violet" />
+          <StatCard title="Availability Rate" value={`${availabilityRate}%`} icon={TrendingUp} tone={availabilityRate >= 70 ? 'green' : 'rose'} />
+        </div>
+
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Overdue Books</CardTitle><CardDescription>Books past their due date — oldest first.</CardDescription></CardHeader>
+            <CardContent>
+              {overdueRecords.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No overdue books.</p> : (
+                <div className="space-y-3">
+                  {overdueRecords.map(r => (
+                    <div key={r.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium">{getBookTitle(r.bookId)}</p>
+                        <p className="text-xs text-muted-foreground">{getSName(r.studentId)} · {getSCode(r.studentId)}</p>
+                        <p className="text-xs text-red-600">Due: {formatDate(r.dueDate)} · Fine: ETB {r.fine}</p>
+                      </div>
+                      <Badge variant="danger">Overdue</Badge>
+                    </div>
+                  ))}
+                  {totalOverdue > 6 && <p className="pt-1 text-center text-xs text-muted-foreground">+{totalOverdue - 6} more overdue</p>}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Recent Borrow Activity</CardTitle><CardDescription>Latest books issued to students.</CardDescription></CardHeader>
+            <CardContent>
+              {recentBorrows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No active borrows.</p> : (
+                <div className="space-y-3">
+                  {recentBorrows.map(r => (
+                    <div key={r.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium">{getBookTitle(r.bookId)}</p>
+                        <p className="text-xs text-muted-foreground">{getSName(r.studentId)} · borrowed {formatDate(r.borrowDate)}</p>
+                        <p className="text-xs text-muted-foreground">Due: {formatDate(r.dueDate)}</p>
+                      </div>
+                      <Badge variant={r.status === 'Overdue' ? 'danger' : 'warning'}>{r.status}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Recent Returns</CardTitle><CardDescription>Books returned recently.</CardDescription></CardHeader>
+            <CardContent>
+              {recentReturns.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No recent returns.</p> : (
+                <div className="space-y-3">
+                  {recentReturns.map(r => (
+                    <div key={r.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium">{getBookTitle(r.bookId)}</p>
+                        <p className="text-xs text-muted-foreground">{getSName(r.studentId)} · returned {formatDate(r.returnDate)}</p>
+                        {r.fine > 0 && <p className="text-xs text-amber-600">Fine collected: ETB {r.fine}</p>}
+                      </div>
+                      <Badge variant="success">Returned</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Lost & Damaged Incidents</CardTitle><CardDescription>Recent books reported lost or damaged.</CardDescription></CardHeader>
+            <CardContent>
+              {incidents.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No incidents recorded.</p> : (
+                <div className="space-y-3">
+                  {incidents.map(r => (
+                    <div key={r.id} className="flex items-start justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium">{getBookTitle(r.bookId)}</p>
+                        <p className="text-xs text-muted-foreground">{getSName(r.studentId)} · reported {formatDate(r.returnDate)}</p>
+                        <p className="text-xs text-red-600">Fine: ETB {r.fine}</p>
+                      </div>
+                      <Badge variant={r.status === 'Lost' ? 'danger' : 'warning'}>{r.status}</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader><CardTitle>Book Availability by Category</CardTitle><CardDescription>Available vs total copies per category.</CardDescription></CardHeader>
+          <CardContent className="space-y-3">
+            {categoryBreakdown.map(c => (
+              <div key={c.cat}>
+                <div className="flex justify-between text-sm mb-1">
+                  <span className="font-medium">{c.cat}</span>
+                  <span className="text-muted-foreground">{c.available} / {c.total} available</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-muted">
+                  <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${c.total > 0 ? Math.round((c.available / c.total) * 100) : 0}%` }} />
+                </div>
+              </div>
+            ))}
+            {categoryBreakdown.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No books in catalog.</p>}
+          </CardContent>
+        </Card>
       </div>
     )
   }

@@ -80,8 +80,7 @@ export function StudentsPage() {
     const guardianPhone = form.guardianPhone?.trim()
     if (!guardianName || !guardianEmail) return
 
-
-    const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLowerCase())
+const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLowerCase())
     if (existing) {
 
       if (!existing.studentIds.includes(student.id)) {

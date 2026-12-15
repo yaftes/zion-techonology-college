@@ -49,8 +49,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (!Array.isArray(existing.staffAttendance)) existing.staffAttendance = seeded.staffAttendance
       if (!Array.isArray(existing.parents)) existing.parents = seeded.parents
 
-
-      const existingAdminIds = new Set((existing.admins || []).map((a: any) => a.adminId))
+const existingAdminIds = new Set((existing.admins || []).map((a: any) => a.adminId))
       const missingAdmins = seeded.admins.filter((a: any) => !existingAdminIds.has(a.adminId))
       if (missingAdmins.length > 0) existing.admins = [...(existing.admins || []), ...missingAdmins]
 

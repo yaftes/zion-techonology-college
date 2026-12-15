@@ -49,8 +49,7 @@ export function LoginPage() {
       return
     }
 
-
-    const teacher = teachers.find(t => t.email.toLowerCase() === trimEmail && t.password === trimPassword)
+const teacher = teachers.find(t => t.email.toLowerCase() === trimEmail && t.password === trimPassword)
     if (teacher) {
       const session: CurrentSession = {
         userId: teacher.id,
@@ -65,8 +64,7 @@ export function LoginPage() {
       return
     }
 
-
-    const student = students.find(s => s.email.toLowerCase() === trimEmail && s.password === trimPassword)
+const student = students.find(s => s.email.toLowerCase() === trimEmail && s.password === trimPassword)
     if (student) {
       const session: CurrentSession = {
         userId: student.id,
@@ -81,8 +79,7 @@ export function LoginPage() {
       return
     }
 
-
-    const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.password === trimPassword)
+const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.password === trimPassword)
     if (parent) {
       const session: CurrentSession = {
         userId: parent.id,
@@ -160,6 +157,7 @@ export function LoginPage() {
               <p><span className="font-medium">Finance Admin:</span> tigist.hailu@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Registrar:</span> mulugeta.assefa@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Institution / HR Admin:</span> aster.tesfaye@ziontech.edu.et / admin123</p>
+              <p><span className="font-medium">Librarian:</span> yohannes.kebede@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Parent:</span> ayalew.bekele@parent.ziontech.edu.et / parent123</p>
               <p><span className="font-medium">Teacher:</span> solomon.haile@ziontech.edu.et / teacher123</p>
               <p><span className="font-medium">Student:</span> abel.ayalew0@student.ziontech.edu.et / student123</p>

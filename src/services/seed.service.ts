@@ -94,6 +94,7 @@ export function createSeedData(): AppData {
     { id:id('adm',4), adminId:'ZTC-A-1004', fullName:'W/ro Tigist Hailu Kebede', email:'tigist.hailu@ziontech.edu.et', phone:phone(4), position:'Finance Manager', role:'Finance Administrator', departmentId:id('dep',4), employmentDate:'2018-03-20', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',5), adminId:'ZTC-A-1005', fullName:'Ato Kirubel Tadesse Yilma', email:'kirubel.tadesse@ziontech.edu.et', phone:phone(5), position:'IT Department Head', role:'Department Head', departmentId:id('dep',2), employmentDate:'2019-11-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',6), adminId:'ZTC-A-1006', fullName:'W/ro Aster Tesfaye Gebre', email:'aster.tesfaye@ziontech.edu.et', phone:phone(6), position:'HR & Institution Administrator', role:'Institution Administrator', departmentId:undefined, employmentDate:'2015-04-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
+    { id:id('adm',7), adminId:'ZTC-A-1007', fullName:'Ato Yohannes Kebede Alemu', email:'yohannes.kebede@ziontech.edu.et', phone:phone(7), position:'Head Librarian', role:'Librarian', departmentId:undefined, employmentDate:'2020-03-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
   ]
 
   const students: Student[] = Array.from({length: 50}, (_, i) => {
@@ -163,9 +164,7 @@ export function createSeedData(): AppData {
     }
   }
 
-
-
-  const attendance: AttendanceRecord[] = []
+const attendance: AttendanceRecord[] = []
   const classDays = ['2026-10-20','2026-10-21','2026-10-22','2026-10-23','2026-10-24','2026-10-27','2026-10-28','2026-10-29','2026-10-30','2026-10-31']
   let at = 1
   for (const course of courses.slice(0, 12)) {

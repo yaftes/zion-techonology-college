@@ -93,8 +93,7 @@ export function RegistrarPage() {
     add('students', student)
     update('admissions', app.id, { status: 'Accepted' })
 
-
-    if ((app as any).guardianEmail) {
+if ((app as any).guardianEmail) {
       const guardianEmail = (app as any).guardianEmail
       const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLowerCase())
       if (existing) {

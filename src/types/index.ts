@@ -16,6 +16,7 @@ export type UserRole =
   | 'Registrar'
   | 'Finance Administrator'
   | 'Department Head'
+  | 'Librarian'
   | 'Teacher'
   | 'Student'
   | 'Parent'
@@ -44,7 +45,7 @@ export interface Teacher extends BaseEntity {
 }
 export interface Administrator extends BaseEntity {
   adminId: string; fullName: string; photo?: string; email: string; phone: string; position: string; password: string;
-  role: 'Super Administrator' | 'Institution Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
+  role: 'Super Administrator' | 'Institution Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head' | 'Librarian';
   departmentId?: string; employmentDate: string; status: EmploymentStatus;
 }
 export interface Department extends BaseEntity {
