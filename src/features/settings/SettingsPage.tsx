@@ -10,13 +10,52 @@ import { Select } from '@/components/ui/select'
 import { downloadJSON } from '@/lib/utils'
 import { useNavigate } from 'react-router-dom'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
+import { KeyRound } from 'lucide-react'
 
 export function SettingsPage() {
   const navigate = useNavigate()
-  const { settings, updateSettings, resetDemo, clearAll, importData } = useAppStore()
+  const { settings, updateSettings, resetDemo, clearAll, importData, students, teachers, admins, parents } = useAppStore()
   const [form, setForm] = useState(settings)
   const [confirm, setConfirm] = useState<'reset'|'clear'|null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' })
+
+  const session = settings.currentSession
+  const role = session?.role || ''
+
+  const resolveUser = () => {
+    if (!session) return null
+    if (role === 'Student') return students.find(s => s.id === session.userId) ?? null
+    if (role === 'Teacher') return teachers.find(t => t.id === session.userId) ?? null
+    if (role === 'Parent') return parents.find(p => p.id === session.userId) ?? null
+    return admins.find(a => a.id === session.userId) ?? null
+  }
+
+  const changePassword = () => {
+    if (!session) return
+    const user = resolveUser()
+    if (!user) { toast.error('Could not find your account.'); return }
+    if (pwForm.current !== user.password) { toast.error('Current password is incorrect.'); return }
+    if (pwForm.next.length < 6) { toast.error('New password must be at least 6 characters.'); return }
+    if (pwForm.next !== pwForm.confirm) { toast.error('New passwords do not match.'); return }
+
+    if (role === 'Student') {
+      const store = useAppStore.getState()
+      store.update('students', session.userId, { password: pwForm.next })
+    } else if (role === 'Teacher') {
+      const store = useAppStore.getState()
+      store.update('teachers', session.userId, { password: pwForm.next })
+    } else if (role === 'Parent') {
+      const store = useAppStore.getState()
+      store.update('parents', session.userId, { password: pwForm.next })
+    } else {
+      const store = useAppStore.getState()
+      store.update('admins', session.userId, { password: pwForm.next })
+    }
+
+    setPwForm({ current: '', next: '', confirm: '' })
+    toast.success('Password changed successfully. Use your new password next time you log in.')
+  }
 
   const save = () => { updateSettings(form); toast.success('Settings saved.') }
 
@@ -111,6 +150,30 @@ export function SettingsPage() {
               <div><Label>Sidebar</Label><Select value={form.appearance.sidebarCollapsed ? 'collapsed':'expanded'} onChange={e=>{const next={...form, appearance:{...form.appearance, sidebarCollapsed: e.target.value==='collapsed'}}; setForm(next); updateSettings({appearance: next.appearance});}}><option value="expanded">Expanded</option><option value="collapsed">Collapsed</option></Select></div>
             </div>
             <p className="text-sm text-muted-foreground">Theme and sidebar preferences are saved locally and persist after refresh.</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><KeyRound size={18} />Change Password</CardTitle>
+            <CardDescription>Update your login password. Enter your current (temporary) password first to confirm your identity.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 max-w-sm">
+            {session ? (
+              <>
+                <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground space-y-0.5">
+                  <p><span className="font-medium text-foreground">Logged in as:</span> {session.name}</p>
+                  <p><span className="font-medium text-foreground">Role:</span> {session.role}</p>
+                  <p><span className="font-medium text-foreground">Email:</span> {session.email}</p>
+                </div>
+                <div><Label>Current Password</Label><Input type="password" value={pwForm.current} onChange={e => setPwForm({ ...pwForm, current: e.target.value })} placeholder="Enter your current password" /></div>
+                <div><Label>New Password</Label><Input type="password" value={pwForm.next} onChange={e => setPwForm({ ...pwForm, next: e.target.value })} placeholder="At least 6 characters" /></div>
+                <div><Label>Confirm New Password</Label><Input type="password" value={pwForm.confirm} onChange={e => setPwForm({ ...pwForm, confirm: e.target.value })} placeholder="Repeat new password" /></div>
+                <Button onClick={changePassword}>Update Password</Button>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">You are not currently logged in.</p>
+            )}
           </CardContent>
         </Card>
 

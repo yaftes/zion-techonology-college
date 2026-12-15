@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Pencil, Trash2, Eye, Download } from 'lucide-react'
+import { Plus, Pencil, Trash2, Eye, Download, Printer, UserCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -12,10 +12,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { downloadCSV, uid } from '@/lib/utils'
+import { downloadCSV, uid, generateTempPassword } from '@/lib/utils'
 import type { Teacher } from '@/types'
 
 const empty = { firstName:'', middleName:'', lastName:'', gender:'Male', dateOfBirth:'', email:'', phone:'', address:'', departmentId:'', specialization:'', qualification:'', employmentDate: new Date().toISOString().slice(0,10), status:'Active' }
+
+type CredentialsInfo = { id: string; name: string; email: string; password: string }
 
 export function TeachersPage() {
   const { teachers, departments, settings, add, update, remove } = useAppStore()
@@ -29,6 +31,8 @@ export function TeachersPage() {
   const [confirmId, setConfirmId] = useState<string | null>(null)
   const [deptFilter, setDeptFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [credentialsInfo, setCredentialsInfo] = useState<CredentialsInfo | null>(null)
+  const pendingCredentials = useRef<CredentialsInfo | null>(null)
 
   const filtered = useMemo(() => {
     if (isTeacher && session) {
@@ -43,9 +47,19 @@ export function TeachersPage() {
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!form.firstName || !form.lastName || !form.email || !form.departmentId) { toast.error('Please fill required fields.'); return }
-    if (editing) { update('teachers', editing.id, form); toast.success('Teacher updated.') }
-    else { add('teachers', { ...form, id: uid('tch'), teacherId: `ZTC-T-${1200 + teachers.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); toast.success('Teacher added.') }
-    setOpen(false)
+    if (editing) {
+      update('teachers', editing.id, form)
+      setOpen(false)
+      toast.success('Teacher updated.')
+    } else {
+      const tempPassword = generateTempPassword()
+      const teacher: Teacher = { ...form, password: tempPassword, id: uid('tch'), teacherId: `ZTC-T-${1200 + teachers.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+      add('teachers', teacher)
+      const creds = { id: teacher.teacherId, name: `${teacher.firstName} ${teacher.lastName}`, email: teacher.email, password: tempPassword }
+      setOpen(false)
+      toast.success(`Teacher ${teacher.firstName} ${teacher.lastName} registered successfully.`)
+      setTimeout(() => setCredentialsInfo(creds), 300)
+    }
   }
 
   const columns = [
@@ -66,7 +80,17 @@ export function TeachersPage() {
           { key:'dept', label:'All Departments', value:deptFilter, onChange:setDeptFilter, options: departments.map(d=>({label:d.name,value:d.id})) },
           { key:'status', label:'All Statuses', value:statusFilter, onChange:setStatusFilter, options:[{label:'Active',value:'Active'},{label:'On Leave',value:'On Leave'},{label:'Inactive',value:'Inactive'}] },
         ] : []} />
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={v => {
+        setOpen(v)
+        if (!v && pendingCredentials.current) {
+          const creds = pendingCredentials.current
+          pendingCredentials.current = null
+          setTimeout(() => {
+            console.log('Opening credentials dialog:', creds)
+            setCredentialsInfo(creds)
+          }, 200)
+        }
+      }}>
         <DialogContent className="max-w-3xl">
           <DialogHeader><div><DialogTitle>{editing?'Edit Teacher':'Add Teacher'}</DialogTitle><DialogDescription>Manage teacher information and employment details.</DialogDescription></div><DialogClose onClose={()=>setOpen(false)} /></DialogHeader>
           <form onSubmit={submit} className="space-y-4">
@@ -90,6 +114,38 @@ export function TeachersPage() {
         </DialogContent>
       </Dialog>
       <Dialog open={!!confirmId} onOpenChange={(v)=>!v&&setConfirmId(null)}><DialogContent className="max-w-md"><DialogHeader><div><DialogTitle>Delete Teacher</DialogTitle><DialogDescription>This will remove the teacher record permanently.</DialogDescription></div><DialogClose onClose={()=>setConfirmId(null)}/></DialogHeader><div className="flex justify-end gap-2"><Button variant="outline" onClick={()=>setConfirmId(null)}>Cancel</Button><Button variant="destructive" onClick={()=>{ if(confirmId){ remove('teachers', confirmId); toast.success('Teacher deleted.'); setConfirmId(null)} }}>Delete</Button></div></DialogContent></Dialog>
+
+      <Dialog open={!!credentialsInfo} onOpenChange={v => !v && setCredentialsInfo(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><div><DialogTitle>Teacher Account Created</DialogTitle><DialogDescription>Give this slip to the new teacher. They can change their password in Settings after first login.</DialogDescription></div><DialogClose onClose={() => setCredentialsInfo(null)} /></DialogHeader>
+          {credentialsInfo && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/20 p-4 space-y-2 text-sm">
+                <div className="flex items-center gap-2 mb-3 font-medium text-emerald-700 dark:text-emerald-300"><UserCheck size={18} />Account created successfully</div>
+                <div className="grid grid-cols-[110px_1fr] gap-y-2">
+                  <span className="text-muted-foreground">Role</span><span className="font-medium">Teacher</span>
+                  <span className="text-muted-foreground">Teacher ID</span><span className="font-medium">{credentialsInfo.id}</span>
+                  <span className="text-muted-foreground">Full Name</span><span className="font-medium">{credentialsInfo.name}</span>
+                  <span className="text-muted-foreground">Login Email</span><span className="font-mono font-medium">{credentialsInfo.email}</span>
+                  <span className="text-muted-foreground">Temp Password</span>
+                  <span className="font-mono font-bold text-xl tracking-widest text-primary">{credentialsInfo.password}</span>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">The teacher should change this password immediately after first login via Settings → Change Password.</p>
+              <div className="flex justify-end gap-2 border-t pt-4">
+                <Button variant="outline" onClick={() => {
+                  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                  const win = window.open('', '_blank')
+                  if (!win) return
+                  win.document.write(`<!doctype html><html><head><title>Teacher Login Credentials</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h2{font-size:18px;margin:0 0 4px}p.sub{color:#555;font-size:13px;margin:0 0 20px}table{border-collapse:collapse;font-size:14px}td{padding:6px 16px 6px 0;vertical-align:top}td:first-child{color:#666;white-space:nowrap}.pw{font-size:24px;font-weight:700;letter-spacing:4px;color:#1d4ed8}</style></head><body><h2>Zion Technology College — Teacher Portal</h2><p class="sub">Login credentials — please keep this slip safe and change your password after first login.</p><table><tr><td>Role</td><td>Teacher</td></tr><tr><td>Teacher ID</td><td>${esc(credentialsInfo.id)}</td></tr><tr><td>Name</td><td>${esc(credentialsInfo.name)}</td></tr><tr><td>Login Email</td><td>${esc(credentialsInfo.email)}</td></tr><tr><td>Temporary Password</td><td class="pw">${esc(credentialsInfo.password)}</td></tr></table></body></html>`)
+                  win.document.close(); win.focus(); win.print()
+                }}><Printer size={15} />Print Slip</Button>
+                <Button onClick={() => setCredentialsInfo(null)}>Done</Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

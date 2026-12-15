@@ -50,6 +50,7 @@ export function StudentsPage() {
   const [genderFilter, setGenderFilter] = useState('')
   const [yearFilter, setYearFilter] = useState('')
   const [credentialsDialog, setCredentialsDialog] = useState<{ studentName: string; studentId: string; parentName: string; email: string; password: string; isNew: boolean } | null>(null)
+  const [studentCredentials, setStudentCredentials] = useState<{ studentName: string; studentId: string; email: string; password: string } | null>(null)
 
   const filtered = useMemo(() => students.filter(s =>
     (!deptFilter || s.departmentId === deptFilter) && (!statusFilter || s.status === statusFilter) && (!genderFilter || s.gender === genderFilter) && (!yearFilter || s.academicYear === yearFilter)
@@ -100,15 +101,14 @@ const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLow
         createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
       }
       add('parents', parent)
-
-      setCredentialsDialog({
+      setTimeout(() => setCredentialsDialog({
         studentName: `${student.firstName} ${student.lastName}`,
         studentId: student.studentId,
         parentName: guardianName,
         email: guardianEmail,
         password: tempPassword,
         isNew: true,
-      })
+      }), 150)
     }
   }
 
@@ -117,20 +117,35 @@ const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLow
     if (!form.firstName || !form.lastName || !form.email || !form.departmentId || !form.programId) { toast.error('Please fill all required fields.'); return }
     if (editing) {
       update('students', editing.id, form)
-
       if (form.guardianEmail && form.guardianEmail !== editing.guardianEmail) {
         createOrLinkParent({ ...editing, ...form })
       }
+      setOpen(false)
       toast.success('Student updated successfully.')
     } else {
-      const student: Student = { ...form, id: uid('stu'), studentId: nextStudentId(students), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+      const tempPassword = generateTempPassword()
+      const student: Student = { ...form, password: tempPassword, id: uid('stu'), studentId: nextStudentId(students), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
       add('students', student)
-      createOrLinkParent(student)
-      if (!form.guardianEmail) {
-        toast.success(`Student registered with ID ${student.studentId}.`)
+      setOpen(false)
+      
+      const studentCreds = {
+        studentName: `${student.firstName} ${student.lastName}`,
+        studentId: student.studentId,
+        email: student.email,
+        password: tempPassword,
+      }
+      
+      if (form.guardianEmail?.trim()) {
+        setStudentCredentials(studentCreds)
+        setTimeout(() => createOrLinkParent(student), 150)
+      } else {
+        setTimeout(() => setCredentialsDialog({
+          ...studentCreds,
+          parentName: '',
+          isNew: false,
+        }), 150)
       }
     }
-    setOpen(false)
   }
 
   const onDelete = () => {
@@ -188,7 +203,7 @@ const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLow
       const statusRaw = get('Status')
       const student: Student = {
         id: uid('stu'), studentId: nextStudentId(pool), firstName, middleName: get('Middle_Name'), lastName,
-        gender: genderRaw.startsWith('f') ? 'Female' : 'Male', password: 'student123',
+        gender: genderRaw.startsWith('f') ? 'Female' : 'Male', password: generateTempPassword(),
         dateOfBirth: get('Date_of_Birth'), nationality: get('Nationality') || 'Ethiopian', photo: '',
         email, phone: get('Phone'), address: get('Address'),
         departmentId: dept?.id || departments[0]?.id || '', programId: prog?.id || programs[0]?.id || '',
@@ -379,31 +394,57 @@ const existing = parents.find(p => p.email.toLowerCase() === guardianEmail.toLow
 
       <Dialog open={!!credentialsDialog} onOpenChange={(v) => !v && setCredentialsDialog(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader><div><DialogTitle>Parent Portal Account Created</DialogTitle><DialogDescription>Give these credentials to the guardian. They can change their password after first login.</DialogDescription></div><DialogClose onClose={() => setCredentialsDialog(null)} /></DialogHeader>
+          <DialogHeader><div><DialogTitle>{credentialsDialog?.parentName ? 'Parent Portal Account Created' : 'Student Account Created'}</DialogTitle><DialogDescription>Give this slip to the {credentialsDialog?.parentName ? 'guardian' : 'student'}. They must change their password after first login via Settings.</DialogDescription></div><DialogClose onClose={() => setCredentialsDialog(null)} /></DialogHeader>
           {credentialsDialog && (
             <div className="space-y-4">
-              <Card className="border-emerald-200 bg-emerald-50 dark:bg-emerald-950/20">
-                <CardContent className="p-4 space-y-2 text-sm">
-                  <div className="flex items-center gap-2 mb-2 text-emerald-700 dark:text-emerald-300 font-medium"><UserCheck size={18} />Account created successfully</div>
-                  <div className="grid grid-cols-[120px_1fr] gap-y-2">
-                    <span className="text-muted-foreground">Student</span><span className="font-medium">{credentialsDialog.studentName} ({credentialsDialog.studentId})</span>
-                    <span className="text-muted-foreground">Guardian</span><span className="font-medium">{credentialsDialog.parentName}</span>
-                    <span className="text-muted-foreground">Login Email</span><span className="font-mono font-medium">{credentialsDialog.email}</span>
-                    <span className="text-muted-foreground">Temp Password</span>
-                    <span className="font-mono font-bold text-lg tracking-widest text-primary">{credentialsDialog.password}</span>
-                  </div>
-                </CardContent>
-              </Card>
-              <p className="text-xs text-muted-foreground">This password is stored in local storage. The guardian should change it after their first login via the parent portal settings.</p>
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/20 p-4 space-y-2 text-sm">
+                <div className="flex items-center gap-2 mb-2 text-emerald-700 dark:text-emerald-300 font-medium"><UserCheck size={18} />Account created successfully</div>
+                <div className="grid grid-cols-[120px_1fr] gap-y-2">
+                  {credentialsDialog.parentName ? (
+                    <>
+                      <span className="text-muted-foreground">Student</span><span className="font-medium">{credentialsDialog.studentName} ({credentialsDialog.studentId})</span>
+                      <span className="text-muted-foreground">Guardian</span><span className="font-medium">{credentialsDialog.parentName}</span>
+                      <span className="text-muted-foreground">Login Email</span><span className="font-mono font-medium">{credentialsDialog.email}</span>
+                      <span className="text-muted-foreground">Temp Password</span>
+                      <span className="font-mono font-bold text-xl tracking-widest text-primary">{credentialsDialog.password}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-muted-foreground">Student</span><span className="font-medium">{credentialsDialog.studentName}</span>
+                      <span className="text-muted-foreground">Student ID</span><span className="font-medium">{credentialsDialog.studentId}</span>
+                      <span className="text-muted-foreground">Login Email</span><span className="font-mono font-medium">{credentialsDialog.email}</span>
+                      <span className="text-muted-foreground">Temp Password</span>
+                      <span className="font-mono font-bold text-xl tracking-widest text-primary">{credentialsDialog.password}</span>
+                    </>
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">Password is stored in local storage. The user should change it after first login via Settings → Change Password.</p>
               <div className="flex justify-end gap-2 border-t pt-4">
                 <Button variant="outline" onClick={() => {
-                  const esc = (v: string) => v.replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                  const isParent = !!credentialsDialog.parentName
                   const win = window.open('', '_blank')
                   if (!win) return
-                  win.document.write(`<!doctype html><html><head><title>Parent Portal Credentials</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h2{font-size:18px;margin:0 0 4px}p{color:#555;font-size:13px;margin:0 0 20px}table{border-collapse:collapse;font-size:14px}td{padding:6px 16px 6px 0;vertical-align:top}td:first-child{color:#666;white-space:nowrap}.pw{font-size:24px;font-weight:700;letter-spacing:4px;color:#1d4ed8}</style></head><body><h2>Zion Technology College — Parent Portal</h2><p>Login credentials — please keep this slip safe.</p><table><tr><td>Student</td><td>${esc(credentialsDialog.studentName)} (${esc(credentialsDialog.studentId)})</td></tr><tr><td>Guardian</td><td>${esc(credentialsDialog.parentName)}</td></tr><tr><td>Login Email</td><td>${esc(credentialsDialog.email)}</td></tr><tr><td>Temporary Password</td><td class="pw">${esc(credentialsDialog.password)}</td></tr></table><p style="margin-top:24px;font-size:12px;color:#888">Change your password after first login at the parent portal settings.</p></body></html>`)
+                  win.document.write(`<!doctype html><html><head><title>Login Credentials</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h2{font-size:18px;margin:0 0 4px}p.sub{color:#555;font-size:13px;margin:0 0 20px}table{border-collapse:collapse;font-size:14px}td{padding:6px 16px 6px 0;vertical-align:top}td:first-child{color:#666;white-space:nowrap}.pw{font-size:24px;font-weight:700;letter-spacing:4px;color:#1d4ed8}</style></head><body><h2>Zion Technology College</h2><p class="sub">${isParent ? 'Parent Portal' : 'Student Portal'} — Login credentials slip. Change password after first login.</p><table>${isParent ? `<tr><td>Student</td><td>${esc(credentialsDialog.studentName)} (${esc(credentialsDialog.studentId)})</td></tr><tr><td>Guardian</td><td>${esc(credentialsDialog.parentName)}</td></tr>` : `<tr><td>Student</td><td>${esc(credentialsDialog.studentName)}</td></tr><tr><td>Student ID</td><td>${esc(credentialsDialog.studentId)}</td></tr>`}<tr><td>Login Email</td><td>${esc(credentialsDialog.email)}</td></tr><tr><td>Temp Password</td><td class="pw">${esc(credentialsDialog.password)}</td></tr></table></body></html>`)
                   win.document.close(); win.focus(); win.print()
                 }}><Printer size={15} />Print Slip</Button>
-                <Button onClick={() => setCredentialsDialog(null)}>Done</Button>
+                <Button onClick={() => {
+                  setCredentialsDialog(null)
+                  if (studentCredentials) {
+                    setTimeout(() => {
+                      setCredentialsDialog({
+                        studentName: studentCredentials.studentName,
+                        studentId: studentCredentials.studentId,
+                        parentName: '',
+                        email: studentCredentials.email,
+                        password: studentCredentials.password,
+                        isNew: false,
+                      })
+                      setStudentCredentials(null)
+                    }, 200)
+                  }
+                }}>Done</Button>
               </div>
             </div>
           )}

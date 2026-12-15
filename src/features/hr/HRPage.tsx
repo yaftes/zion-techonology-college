@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Pencil, Trash2, Users, GraduationCap, Shield, CalendarCheck, Award, Building2, FileText, FileSpreadsheet, Download, Printer } from 'lucide-react'
+import { Plus, Pencil, Trash2, Users, GraduationCap, Shield, CalendarCheck, Award, Building2, FileText, FileSpreadsheet, Download, Printer, UserCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -13,15 +13,17 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { formatDate, uid, downloadCSV, downloadExcel, printReportPDF, percent } from '@/lib/utils'
+import { formatDate, uid, downloadCSV, downloadExcel, printReportPDF, percent, generateTempPassword } from '@/lib/utils'
 import { MODULES, MANAGED_ROLES, DEFAULT_ROLE_ACCESS, effectiveAccess } from '@/lib/permissions'
 import type { Teacher, Administrator, Department, StaffQualification, StaffAttendanceRecord } from '@/types'
 
-const ADMIN_ROLES = ['Super Administrator', 'Institution Administrator', 'Academic Administrator', 'Registrar', 'Finance Administrator', 'Department Head'] as const
-const emptyTeacher = { firstName: '', middleName: '', lastName: '', gender: 'Male', dateOfBirth: '', email: '', phone: '', address: '', departmentId: '', specialization: '', qualification: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active', password: 'teacher123' }
-const emptyAdmin = { fullName: '', email: '', phone: '', position: '', role: 'Institution Administrator', departmentId: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active', password: 'admin123' }
+const ADMIN_ROLES = ['Super Administrator', 'Institution Administrator', 'Academic Administrator', 'Registrar', 'Finance Administrator', 'Department Head', 'Librarian'] as const
+const emptyTeacher = { firstName: '', middleName: '', lastName: '', gender: 'Male', dateOfBirth: '', email: '', phone: '', address: '', departmentId: '', specialization: '', qualification: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active' }
+const emptyAdmin = { fullName: '', email: '', phone: '', position: '', role: 'Institution Administrator', departmentId: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active' }
 const emptyQualification = { staffId: '', staffType: 'Teacher', degree: '', field: '', institution: '', completionYear: '' }
 const emptyDepartment = { code: '', name: '', description: '', headTeacherId: '', status: 'Active' }
+
+type CredentialsInfo = { type: string; id: string; name: string; email: string; password: string }
 
 type StaffRow = {
   id: string; collection: 'teachers' | 'admins'; type: 'Teacher' | 'Administrator'; badgeId: string; name: string; email: string;
@@ -48,6 +50,8 @@ export function HRPage() {
   const [attendanceDate, setAttendanceDate] = useState(staffAttendance.reduce((m, a) => (a.date > m ? a.date : m), ''))
   const [attendanceDraft, setAttendanceDraft] = useState<Record<string, string>>({})
   const [permissionRole, setPermissionRole] = useState<string>('Registrar')
+  const [credentialsInfo, setCredentialsInfo] = useState<CredentialsInfo | null>(null)
+  const pendingCredentials = useRef<CredentialsInfo | null>(null)
 
   const deptName = (id?: string) => departments.find(d => d.id === id)?.name || '—'
   const staffName = (id: string, type: 'Teacher' | 'Administrator') => {
@@ -85,23 +89,36 @@ export function HRPage() {
     e.preventDefault()
     if (staffType === 'Teacher') {
       if (!teacherForm.firstName || !teacherForm.lastName || !teacherForm.email || !teacherForm.departmentId) { toast.error('Name, email and department are required.'); return }
-      if (editingStaff) { update('teachers', editingStaff.id, teacherForm); toast.success('Teacher profile updated.') }
-      else {
-        const teacher: Teacher = { ...teacherForm, id: uid('tch'), teacherId: `ZTC-T-${1001 + teachers.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+      if (editingStaff) {
+        update('teachers', editingStaff.id, teacherForm)
+        setStaffOpen(false)
+        toast.success('Teacher profile updated.')
+      } else {
+        const tempPassword = generateTempPassword()
+        const teacher: Teacher = { ...teacherForm, password: tempPassword, id: uid('tch'), teacherId: `ZTC-T-${1001 + teachers.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
         add('teachers', teacher)
-        toast.success(`Teacher registered with ID ${teacher.teacherId}.`)
+        const creds = { type: 'Teacher', id: teacher.teacherId, name: `${teacher.firstName} ${teacher.lastName}`, email: teacher.email, password: tempPassword }
+        setStaffOpen(false)
+        toast.success(`Teacher ${teacher.firstName} ${teacher.lastName} registered successfully.`)
+        setTimeout(() => setCredentialsInfo(creds), 300)
       }
     } else {
       if (!adminForm.fullName || !adminForm.email || !adminForm.position) { toast.error('Full name, email and position are required.'); return }
       const payload = { ...adminForm, departmentId: adminForm.departmentId || undefined }
-      if (editingStaff) { update('admins', editingStaff.id, payload); toast.success('Staff profile updated.') }
-      else {
-        const admin: Administrator = { ...payload, id: uid('adm'), adminId: `ZTC-A-${1001 + admins.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+      if (editingStaff) {
+        update('admins', editingStaff.id, payload)
+        setStaffOpen(false)
+        toast.success('Staff profile updated.')
+      } else {
+        const tempPassword = generateTempPassword()
+        const admin: Administrator = { ...payload, password: tempPassword, id: uid('adm'), adminId: `ZTC-A-${1001 + admins.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
         add('admins', admin)
-        toast.success(`Staff registered with ID ${admin.adminId}.`)
+        const creds = { type: adminForm.role, id: admin.adminId, name: admin.fullName, email: admin.email, password: tempPassword }
+        setStaffOpen(false)
+        toast.success(`${adminForm.role} ${admin.fullName} registered successfully.`)
+        setTimeout(() => setCredentialsInfo(creds), 300)
       }
     }
-    setStaffOpen(false)
   }
 
   const submitQualification = (e: React.FormEvent) => {
@@ -416,7 +433,17 @@ export function HRPage() {
         </div>
       )}
 
-      <Dialog open={staffOpen} onOpenChange={setStaffOpen}>
+      <Dialog open={staffOpen} onOpenChange={v => {
+        setStaffOpen(v)
+        if (!v && pendingCredentials.current) {
+          const creds = pendingCredentials.current
+          pendingCredentials.current = null
+          setTimeout(() => {
+            console.log('Opening HR credentials dialog:', creds)
+            setCredentialsInfo(creds)
+          }, 200)
+        }
+      }}>
         <DialogContent className="max-w-2xl">
           <DialogHeader><div><DialogTitle>{editingStaff ? `Edit ${staffType}` : `Register ${staffType}`}</DialogTitle><DialogDescription>{staffType === 'Teacher' ? 'Teacher profile, qualifications, and employment information.' : 'Administrative staff profile, role, and employment information.'}</DialogDescription></div><DialogClose onClose={() => setStaffOpen(false)} /></DialogHeader>
           <form onSubmit={submitStaff} className="space-y-4">
@@ -493,6 +520,38 @@ export function HRPage() {
             <Button variant="outline" onClick={() => setConfirmStaff(null)}>Cancel</Button>
             <Button variant="destructive" onClick={() => { if (confirmStaff) { remove(confirmStaff.collection, confirmStaff.id); toast.success('Staff member removed.'); setConfirmStaff(null) } }}>Remove</Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!credentialsInfo} onOpenChange={v => !v && setCredentialsInfo(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><div><DialogTitle>Account Created — Login Credentials</DialogTitle><DialogDescription>Give this slip to the new staff member. They can change their password in Settings after first login.</DialogDescription></div><DialogClose onClose={() => setCredentialsInfo(null)} /></DialogHeader>
+          {credentialsInfo && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/20 p-4 space-y-2 text-sm">
+                <div className="flex items-center gap-2 mb-3 font-medium text-emerald-700 dark:text-emerald-300"><UserCheck size={18} />Account created successfully</div>
+                <div className="grid grid-cols-[110px_1fr] gap-y-2">
+                  <span className="text-muted-foreground">Role</span><span className="font-medium">{credentialsInfo.type}</span>
+                  <span className="text-muted-foreground">Staff ID</span><span className="font-medium">{credentialsInfo.id}</span>
+                  <span className="text-muted-foreground">Full Name</span><span className="font-medium">{credentialsInfo.name}</span>
+                  <span className="text-muted-foreground">Login Email</span><span className="font-mono font-medium">{credentialsInfo.email}</span>
+                  <span className="text-muted-foreground">Temp Password</span>
+                  <span className="font-mono font-bold text-xl tracking-widest text-primary">{credentialsInfo.password}</span>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">The staff member should change this password immediately after their first login via Settings → Change Password.</p>
+              <div className="flex justify-end gap-2 border-t pt-4">
+                <Button variant="outline" onClick={() => {
+                  const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                  const win = window.open('', '_blank')
+                  if (!win) return
+                  win.document.write(`<!doctype html><html><head><title>Login Credentials</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h2{font-size:18px;margin:0 0 4px}p.sub{color:#555;font-size:13px;margin:0 0 20px}table{border-collapse:collapse;font-size:14px}td{padding:6px 16px 6px 0;vertical-align:top}td:first-child{color:#666;white-space:nowrap}.pw{font-size:24px;font-weight:700;letter-spacing:4px;color:#1d4ed8}</style></head><body><h2>Zion Technology College — Staff Portal</h2><p class="sub">Login credentials — please keep this slip safe and change your password after first login.</p><table><tr><td>Role</td><td>${esc(credentialsInfo.type)}</td></tr><tr><td>Staff ID</td><td>${esc(credentialsInfo.id)}</td></tr><tr><td>Name</td><td>${esc(credentialsInfo.name)}</td></tr><tr><td>Login Email</td><td>${esc(credentialsInfo.email)}</td></tr><tr><td>Temporary Password</td><td class="pw">${esc(credentialsInfo.password)}</td></tr></table></body></html>`)
+                  win.document.close(); win.focus(); win.print()
+                }}><Printer size={15} />Print Slip</Button>
+                <Button onClick={() => setCredentialsInfo(null)}>Done</Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
