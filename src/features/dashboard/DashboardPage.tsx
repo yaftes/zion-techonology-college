@@ -113,14 +113,14 @@ export function DashboardPage() {
           breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="My Courses" value={myCourses.length} icon={BookOpen} tone="blue" />
           <StatCard title="My Students" value={myStudents.length} icon={GraduationCap} tone="green" />
           <StatCard title="Attendance Rate" value={`${overallAttRate}%`} icon={CalendarCheck} tone={overallAttRate >= 75 ? 'green' : 'rose'} />
           <StatCard title="Pending Grades" value={pendingGrades.length} icon={TrendingUp} tone={pendingGrades.length > 0 ? 'amber' : 'green'} />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>My Courses</CardTitle>
@@ -176,7 +176,7 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Upcoming Examinations</CardTitle>
@@ -237,7 +237,7 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>My Students</CardTitle>
@@ -296,14 +296,14 @@ export function DashboardPage() {
           breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Enrolled Courses" value={myCourses.length} icon={BookOpen} tone="blue" />
           <StatCard title="Attendance Rate" value={`${attRate}%`} icon={CalendarCheck} tone={attRate >= 75 ? 'green' : 'rose'} />
           <StatCard title="Outstanding Fees" value={formatCurrency(outstanding)} icon={Wallet} tone={outstanding > 0 ? 'rose' : 'green'} />
           <StatCard title="Notifications" value={unreadNotifications.length} icon={Bell} tone="amber" />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>My Enrolled Courses</CardTitle>
@@ -364,7 +364,7 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Today's Classes</CardTitle>
@@ -423,7 +423,7 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>My Exam Results</CardTitle>
@@ -490,7 +490,7 @@ export function DashboardPage() {
           </Card>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Notifications</CardTitle>
@@ -614,7 +614,7 @@ const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 
         />
 
         {}
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Total Employees" value={totalEmployees} icon={Users} tone="blue" />
           <StatCard title="Active Employees" value={activeEmployees} icon={Users} tone="green" />
           <StatCard title="On Leave" value={onLeave} icon={CalendarCheck} tone="amber" />
@@ -628,7 +628,7 @@ const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 
           <StatCard title="Departments with Teachers" value={deptBreakdown.length} icon={Building2} tone="violet" />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           {}
           <Card>
             <CardHeader>
@@ -708,7 +708,7 @@ const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 
           </Card>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           {}
           <Card>
             <CardHeader>
@@ -776,14 +776,14 @@ const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 
           action={<Button onClick={() => navigate('/registrar')}><ClipboardList size={16} />Open Registrar Office</Button>}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Total Students" value={students.length} icon={GraduationCap} tone="blue" />
           <StatCard title="Recently Added Students" value={recentStudents.length} icon={UserPlus} tone="green" />
           <StatCard title="Pending Admissions" value={pendingAdmissions.length} icon={FileText} tone={pendingAdmissions.length > 0 ? 'amber' : 'green'} />
           <StatCard title="Active Enrollments" value={activeEnrollments.length} icon={ClipboardCheck} tone="violet" />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Recent Students</CardTitle>
@@ -867,19 +867,19 @@ if (isLibrarian) {
     return (
       <div className='space-y-6'>
         <PageHeader title='Librarian Dashboard' description='Library overview, borrow activity, overdue tracking, and incident reports.' breadcrumbs={[{ label: 'Home' }, { label: 'Library Dashboard' }]} action={<Button onClick={() => navigate('/library')}><BookOpen size={16} />Open Library</Button>} />
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+        <div className='grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'>
           <StatCard title='Total Book Copies' value={totalBooks} icon={BookOpen} tone='blue' />
           <StatCard title='Available Now' value={totalAvailable} icon={BookOpen} tone='green' />
           <StatCard title='Currently Borrowed' value={totalBorrowed} icon={TrendingUp} tone='amber' />
           <StatCard title='Overdue' value={totalOverdue} icon={Bell} tone='rose' />
         </div>
-        <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
+        <div className='grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'>
           <StatCard title='Lost Books' value={totalLost} icon={Bell} tone='rose' />
           <StatCard title='Damaged Books' value={totalDamaged} icon={Bell} tone='amber' />
           <StatCard title='Total Fines (ETB)' value={totalFines} icon={Wallet} tone='violet' />
           <StatCard title='Availability Rate' value={availabilityRate + '%'} icon={TrendingUp} tone={availabilityRate >= 70 ? 'green' : 'rose'} />
         </div>
-        <div className='grid gap-4 xl:grid-cols-2'>
+        <div className='grid gap-4 grid-cols-1 lg:grid-cols-2'>
           <Card>
             <CardHeader><CardTitle>Overdue Books</CardTitle><CardDescription>Books past their due date — oldest first.</CardDescription></CardHeader>
             <CardContent>
@@ -998,21 +998,21 @@ if (isLibrarian) {
           action={<Button onClick={() => navigate('/library')}><BookOpen size={16} />Open Library</Button>}
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Total Books (copies)" value={totalBooks} icon={BookOpen} tone="blue" />
           <StatCard title="Available Now" value={totalAvailable} icon={BookOpen} tone="green" />
           <StatCard title="Currently Borrowed" value={totalBorrowed} icon={TrendingUp} tone="amber" />
           <StatCard title="Overdue" value={totalOverdue} icon={Bell} tone="rose" />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard title="Lost Books" value={totalLost} icon={Bell} tone="rose" />
           <StatCard title="Damaged Books" value={totalDamaged} icon={Bell} tone="amber" />
           <StatCard title="Total Fines (ETB)" value={totalFines} icon={Wallet} tone="violet" />
           <StatCard title="Availability Rate" value={`${availabilityRate}%`} icon={TrendingUp} tone={availabilityRate >= 70 ? 'green' : 'rose'} />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           <Card>
             <CardHeader><CardTitle>Overdue Books</CardTitle><CardDescription>Books past their due date — oldest first.</CardDescription></CardHeader>
             <CardContent>
@@ -1170,7 +1170,7 @@ if (isLibrarian) {
           {childSummaries.length === 0 && <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">No linked children found. Contact the registrar to link your children.</CardContent></Card>}
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
           {}
           <Card>
             <CardHeader><CardTitle>Attendance Summaries</CardTitle><CardDescription>Attendance rate across all linked children.</CardDescription></CardHeader>
@@ -1301,7 +1301,7 @@ if (isLibrarian) {
         <StatCard title="Outstanding Payments" value={formatCurrency(adminStats?.outstanding ?? 0)} icon={Wallet} trend={-3.2} trendLabel="vs last month" tone="rose" />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Student Enrollment Trends</CardTitle><CardDescription>Monthly enrollment growth for the 2026/2027 intake period.</CardDescription></CardHeader>
           <CardContent className="h-80">
@@ -1332,7 +1332,7 @@ if (isLibrarian) {
         </Card>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Attendance Overview</CardTitle><CardDescription>Daily attendance status for the current week.</CardDescription></CardHeader>
           <CardContent className="h-80">
@@ -1383,7 +1383,7 @@ if (isLibrarian) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Recent Student Registrations</CardTitle><CardDescription>Latest students added to the system.</CardDescription></CardHeader>
           <CardContent>

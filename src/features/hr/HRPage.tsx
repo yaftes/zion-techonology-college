@@ -266,14 +266,14 @@ export function HRPage() {
 
       {tab === 'overview' && (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <StatCard title="Teachers" value={teachers.length} icon={GraduationCap} tone="blue" />
             <StatCard title="Administrative Staff" value={admins.length} icon={Shield} tone="violet" />
             <StatCard title="Departments" value={departments.length} icon={Building2} tone="blue" />
             <StatCard title="Qualifications Recorded" value={staffQualifications.length} icon={Award} tone="green" />
             <StatCard title="Staff Attendance Rate" value={`${attendanceRateAll}%`} icon={CalendarCheck} tone={attendanceRateAll >= 90 ? 'green' : 'amber'} />
           </div>
-          <div className="grid gap-4 xl:grid-cols-2">
+          <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
             <Card>
               <CardHeader><CardTitle>Institution Management Shortcuts</CardTitle><CardDescription>Modules configured by the institution administrator.</CardDescription></CardHeader>
               <CardContent className="grid grid-cols-2 gap-2">
@@ -311,7 +311,7 @@ export function HRPage() {
             <CardHeader><CardTitle>Staff Attendance</CardTitle><CardDescription>Mark teacher and staff attendance for a chosen date, then save all records at once.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
               <div className="w-72"><Label>Date</Label><Input type="date" value={attendanceDate} onChange={e => { setAttendanceDate(e.target.value); setAttendanceDraft({}) }} /></div>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                 {attendanceStaffRows.map(s => (
                   <div key={s.key} className="rounded-lg border border-border p-3">
                     <p className="text-sm font-medium">{s.name}</p>
@@ -387,7 +387,7 @@ export function HRPage() {
             ) : (
               <>
                 <p className="text-xs text-muted-foreground">{settings.permissions?.[permissionRole] ? 'Access customized for this role.' : 'Using default access. Ticking or unticking a module saves an override for this role.'}</p>
-                <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
                   {MODULES.map(m => (
                     <label key={m.to} className="flex items-center gap-3 rounded-lg border border-border p-3 text-sm">
                       <input type="checkbox" checked={permissionSelection.has(m.to)} onChange={() => togglePermission(m.to)} />
