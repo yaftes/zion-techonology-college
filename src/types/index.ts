@@ -215,6 +215,145 @@ export interface Parent extends BaseEntity {
   address?: string
 }
 
+export type MessageType = 'Direct' | 'Group' | 'Announcement'
+export type MessageStatus = 'Sent' | 'Delivered' | 'Read'
+export type CommunicationChannel = 'in-app' | 'email' | 'sms' | 'push'
+
+export interface Message extends BaseEntity {
+  messageId: string
+  type: MessageType
+  senderId: string
+  senderRole: UserRole
+  recipientId?: string
+  recipientIds?: string[]
+  recipientRole?: UserRole
+  subject?: string
+  body: string
+  status: MessageStatus
+  readBy: string[]
+  channels: CommunicationChannel[]
+  sentAt: string
+  parentMessageId?: string
+}
+
+export interface MessageThread extends BaseEntity {
+  threadId: string
+  subject: string
+  participantIds: string[]
+  lastMessageAt: string
+  unreadCount: Record<string, number>
+}
+
+export type VehicleStatus = 'Active' | 'Maintenance' | 'Inactive'
+export type DriverStatus = 'Active' | 'On Leave' | 'Inactive'
+export type TransportStatus = 'Active' | 'Inactive'
+
+export interface Vehicle extends BaseEntity {
+  vehicleId: string
+  vehicleNumber: string
+  type: string
+  model: string
+  year: number
+  capacity: number
+  registrationNumber: string
+  driverId?: string
+  status: VehicleStatus
+}
+
+export interface Driver extends BaseEntity {
+  driverId: string
+  fullName: string
+  licenseNumber: string
+  licenseExpiry: string
+  phone: string
+  email: string
+  employmentDate: string
+  status: DriverStatus
+}
+
+export interface TransportRoute extends BaseEntity {
+  routeCode: string
+  name: string
+  startLocation: string
+  endLocation: string
+  stops: string[]
+  distance: number
+  estimatedDuration: number
+  status: TransportStatus
+}
+
+export interface TransportSchedule extends BaseEntity {
+  routeId: string
+  vehicleId: string
+  driverId: string
+  departureTime: string
+  arrivalTime?: string
+  days: string[]
+  status: TransportStatus
+}
+
+export interface TransportAssignment extends BaseEntity {
+  studentId: string
+  routeId: string
+  pickupStop: string
+  dropoffStop: string
+  startDate: string
+  endDate?: string
+  monthlyFee: number
+  academicYear: string
+  semester: string
+  status: TransportStatus
+}
+
+export interface ChapaTransaction extends BaseEntity {
+  transactionId: string
+  amount: number
+  currency: string
+  email: string
+  firstName: string
+  lastName: string
+  status: string
+}
+
+export interface ChapaConfig {
+  publicKey: string
+  secretKey: string
+  callbackUrl: string
+  returnUrl?: string
+  enabled: boolean
+}
+
+export interface EmailConfig {
+  host: string
+  port: number
+  secure: boolean
+  auth: { user: string; pass: string }
+  enabled: boolean
+  provider?: string
+  fromEmail?: string
+}
+
+export interface SMSConfig {
+  apiKey: string
+  senderId: string
+  apiUrl: string
+  enabled: boolean
+  provider?: string
+}
+
+export interface CommunicationLog extends BaseEntity {
+  type?: CommunicationChannel
+  channel?: CommunicationChannel
+  recipientId: string
+  recipientEmail?: string
+  recipientPhone?: string
+  subject: string
+  message: string
+  status: 'Sent' | 'Failed' | 'Pending'
+  sentAt?: string
+  errorMessage?: string
+}
+
 export type AdmissionStatus = 'Pending' | 'Under Review' | 'Accepted' | 'Rejected'
 
 export interface AdmissionApplication extends BaseEntity {
@@ -270,6 +409,8 @@ export interface AppData {
   admissions: AdmissionApplication[]; studentDocuments: StudentDocument[]; transfers: StudentTransfer[];
   staffQualifications: StaffQualification[]; staffAttendance: StaffAttendanceRecord[];
   parents: Parent[];
+  messages: Message[]; messageThreads: MessageThread[];
+  vehicles: Vehicle[]; drivers: Driver[]; transportRoutes: TransportRoute[]; transportSchedules: TransportSchedule[]; transportAssignments: TransportAssignment[];
   books: Book[]; borrowRecords: BorrowRecord[];
   materials: CourseMaterial[]; assignments: Assignment[]; submissions: AssignmentSubmission[];
   onlineClasses: OnlineClass[];

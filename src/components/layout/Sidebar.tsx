@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video, UserPlus, Briefcase, Baby, Bot, MessageSquare } from 'lucide-react'
+import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video, UserPlus, Briefcase, Baby, Bot, MessageSquare, Bus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { effectiveAccess } from '@/lib/permissions'
 import { useAppStore } from '@/stores/app.store'
@@ -38,6 +38,7 @@ const groups = [
     { to: '/registrar', label: 'Registrar Office', icon: UserPlus },
     { to: '/finance', label: 'Finance & Payments', icon: Wallet },
     { to: '/hr', label: 'HR & Staff', icon: Briefcase },
+    { to: '/transport', label: 'Transport', icon: Bus },
     { to: '/settings', label: 'Settings', icon: Settings },
   ]},
 ]

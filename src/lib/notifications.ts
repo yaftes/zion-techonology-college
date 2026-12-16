@@ -111,6 +111,38 @@ export const NotificationTemplates = {
     link: '/transport',
   }),
 
+  transportUpdated: (routeName: string, change: string, userId: string): NotificationTemplate => ({
+    userId,
+    title: 'Transport Assignment Updated',
+    message: `Your transport assignment (${routeName}) has been updated: ${change}`,
+    type: 'warning',
+    link: '/transport',
+  }),
+
+  transportRemoved: (routeName: string, userId: string): NotificationTemplate => ({
+    userId,
+    title: 'Transport Assignment Removed',
+    message: `Your transport assignment to ${routeName} has been removed.`,
+    type: 'warning',
+    link: '/transport',
+  }),
+
+  transportRouteChanged: (oldRoute: string, newRoute: string, userId: string): NotificationTemplate => ({
+    userId,
+    title: 'Transport Route Changed',
+    message: `Your transport route has been changed from ${oldRoute} to ${newRoute}.`,
+    type: 'warning',
+    link: '/transport',
+  }),
+
+  transportScheduleChanged: (routeName: string, newTime: string, userId: string): NotificationTemplate => ({
+    userId,
+    title: 'Transport Schedule Updated',
+    message: `The pickup time for ${routeName} has changed to ${newTime}.`,
+    type: 'warning',
+    link: '/transport',
+  }),
+
   classAssigned: (courseName: string, program: string, userId: string): NotificationTemplate => ({
     userId,
     title: 'Class Assigned',

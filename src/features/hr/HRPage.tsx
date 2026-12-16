@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Pencil, Trash2, Users, GraduationCap, Shield, CalendarCheck, Award, Building2, FileText, FileSpreadsheet, Download, Printer, UserCheck } from 'lucide-react'
+import { Plus, Pencil, Trash2, Users, GraduationCap, Shield, CalendarCheck, Award, Building2, FileText, FileSpreadsheet, Download, Printer, UserCheck, FileCheck2, ClipboardCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -32,9 +32,9 @@ type StaffRow = {
 
 export function HRPage() {
   const navigate = useNavigate()
-  const { teachers, admins, students, departments, staffQualifications, staffAttendance, settings, add, update, remove, updateSettings } = useAppStore()
+  const { teachers, admins, students, departments, programs, courses, enrollments, grades, examinations, staffQualifications, staffAttendance, settings, add, update, remove, updateSettings } = useAppStore()
 
-  const [tab, setTab] = useState<'overview' | 'staff' | 'qualifications' | 'attendance' | 'departments' | 'permissions' | 'reports'>('overview')
+  const [tab, setTab] = useState<'overview' | 'staff' | 'qualifications' | 'attendance' | 'departments' | 'permissions' | 'institution' | 'documents' | 'reports'>('overview')
   const [staffOpen, setStaffOpen] = useState(false)
   const [editingStaff, setEditingStaff] = useState<StaffRow | null>(null)
   const [teacherForm, setTeacherForm] = useState<any>(emptyTeacher)
@@ -52,6 +52,8 @@ export function HRPage() {
   const [permissionRole, setPermissionRole] = useState<string>('Registrar')
   const [credentialsInfo, setCredentialsInfo] = useState<CredentialsInfo | null>(null)
   const pendingCredentials = useRef<CredentialsInfo | null>(null)
+  const [docGenStudent, setDocGenStudent] = useState<string>('')
+  const [docGenType, setDocGenType] = useState<'transcript' | 'enrollment' | 'admission' | 'id-card' | null>(null)
 
   const deptName = (id?: string) => departments.find(d => d.id === id)?.name || '—'
   const staffName = (id: string, type: 'Teacher' | 'Administrator') => {
@@ -168,6 +170,470 @@ export function HRPage() {
     toast.success(`${permissionRole} restored to default access.`)
   }
 
+  // Document Generation Functions
+  const generateTranscript = (studentId: string) => {
+    const student = students.find(s => s.id === studentId)
+    if (!student) { toast.error('Student not found.'); return }
+    
+    const studentGrades = grades.filter(g => g.studentId === studentId)
+    const studentExams = examinations.filter(e => studentGrades.some(g => g.examId === e.id))
+    
+    const gradeRows = studentGrades.map(g => {
+      const exam = examinations.find(e => e.id === g.examId)
+      const course = courses.find(c => c.id === exam?.courseId)
+      const percentage = exam ? Math.round((g.marks / exam.maxMarks) * 100) : 0
+      const gradeScale = settings.gradingScale.find(gs => percentage >= gs.min && percentage <= gs.max)
+      
+      return {
+        course: course?.name || '—',
+        code: course?.code || '—',
+        credits: course?.creditHours || 0,
+        exam: exam?.name || '—',
+        marks: g.marks,
+        max: exam?.maxMarks || 0,
+        percentage,
+        grade: gradeScale?.grade || '—',
+        points: gradeScale?.points || 0
+      }
+    })
+    
+    const totalCredits = gradeRows.reduce((sum, r) => sum + r.credits, 0)
+    const totalGradePoints = gradeRows.reduce((sum, r) => sum + (r.points * r.credits), 0)
+    const gpa = totalCredits > 0 ? (totalGradePoints / totalCredits).toFixed(2) : '0.00'
+    
+    const win = window.open('', '_blank')
+    if (!win) { toast.error('Popup blocked. Please allow popups.'); return }
+    
+    win.document.write(`
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Academic Transcript - ${student.firstName} ${student.lastName}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Arial', sans-serif; padding: 40px; color: #111; }
+    .header { text-align: center; border-bottom: 3px solid #1d4ed8; padding-bottom: 20px; margin-bottom: 30px; }
+    .header h1 { font-size: 24px; color: #1d4ed8; margin-bottom: 5px; }
+    .header p { font-size: 12px; color: #666; }
+    .title { text-align: center; font-size: 20px; font-weight: bold; margin: 30px 0; text-transform: uppercase; letter-spacing: 1px; }
+    .student-info { display: grid; grid-template-columns: 150px 1fr; gap: 8px; margin: 20px 0; font-size: 14px; }
+    .student-info .label { font-weight: bold; color: #333; }
+    table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13px; }
+    th { background: #f3f4f6; padding: 10px; text-align: left; border: 1px solid #ddd; font-weight: 600; }
+    td { padding: 8px; border: 1px solid #ddd; }
+    .summary { margin-top: 30px; padding: 15px; background: #f9fafb; border: 1px solid #e5e7eb; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+    .summary-item .label { font-size: 12px; color: #666; }
+    .summary-item .value { font-size: 18px; font-weight: bold; color: #1d4ed8; }
+    .footer { margin-top: 50px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 11px; color: #666; }
+    .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; margin-top: 60px; }
+    .signature { text-align: center; }
+    .signature-line { border-top: 1px solid #333; padding-top: 5px; margin-top: 50px; }
+    @media print {
+      body { padding: 20px; }
+      button { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>${settings.collegeName}</h1>
+    <p>${settings.address}</p>
+    <p>Phone: ${settings.phone} | Email: ${settings.email}</p>
+  </div>
+  
+  <div class="title">Official Academic Transcript</div>
+  
+  <div class="student-info">
+    <span class="label">Student Name:</span><span>${student.firstName} ${student.middleName} ${student.lastName}</span>
+    <span class="label">Student ID:</span><span>${student.studentId}</span>
+    <span class="label">Date of Birth:</span><span>${student.dateOfBirth}</span>
+    <span class="label">Department:</span><span>${deptName(student.departmentId)}</span>
+    <span class="label">Academic Year:</span><span>${student.academicYear}</span>
+    <span class="label">Semester:</span><span>${student.semester}</span>
+    <span class="label">Enrollment Date:</span><span>${student.enrollmentDate}</span>
+    <span class="label">Issue Date:</span><span>${new Date().toLocaleDateString()}</span>
+  </div>
+  
+  <table>
+    <thead>
+      <tr>
+        <th>Course Code</th>
+        <th>Course Name</th>
+        <th>Credits</th>
+        <th>Examination</th>
+        <th>Marks</th>
+        <th>Percentage</th>
+        <th>Grade</th>
+        <th>Points</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${gradeRows.map(r => `
+        <tr>
+          <td>${r.code}</td>
+          <td>${r.course}</td>
+          <td>${r.credits}</td>
+          <td>${r.exam}</td>
+          <td>${r.marks}/${r.max}</td>
+          <td>${r.percentage}%</td>
+          <td><strong>${r.grade}</strong></td>
+          <td>${r.points.toFixed(2)}</td>
+        </tr>
+      `).join('')}
+    </tbody>
+  </table>
+  
+  <div class="summary">
+    <div class="summary-grid">
+      <div class="summary-item">
+        <div class="label">Total Credits</div>
+        <div class="value">${totalCredits}</div>
+      </div>
+      <div class="summary-item">
+        <div class="label">Total Grade Points</div>
+        <div class="value">${totalGradePoints.toFixed(2)}</div>
+      </div>
+      <div class="summary-item">
+        <div class="label">Cumulative GPA</div>
+        <div class="value">${gpa}</div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="signatures">
+    <div class="signature">
+      <div class="signature-line">Registrar's Signature</div>
+    </div>
+    <div class="signature">
+      <div class="signature-line">Institution Seal</div>
+    </div>
+  </div>
+  
+  <div class="footer">
+    <p>This is an official transcript issued by ${settings.collegeName}. Any alteration or forgery is punishable by law.</p>
+    <p>Generated on ${new Date().toLocaleString()}</p>
+  </div>
+  
+  <div style="text-align: center; margin-top: 30px;">
+    <button onclick="window.print()" style="background: #1d4ed8; color: white; border: none; padding: 12px 24px; font-size: 14px; cursor: pointer; border-radius: 6px;">Print Transcript</button>
+    <button onclick="window.close()" style="background: #6b7280; color: white; border: none; padding: 12px 24px; font-size: 14px; cursor: pointer; border-radius: 6px; margin-left: 10px;">Close</button>
+  </div>
+</body>
+</html>
+    `)
+    win.document.close()
+    toast.success('Transcript generated successfully!')
+  }
+
+  const generateEnrollmentCertificate = (studentId: string) => {
+    const student = students.find(s => s.id === studentId)
+    if (!student) { toast.error('Student not found.'); return }
+    
+    const studentEnrollments = enrollments.filter(e => e.studentId === studentId && e.status === 'Active')
+    const enrolledCourses = courses.filter(c => studentEnrollments.some(e => e.courseId === c.id))
+    
+    const win = window.open('', '_blank')
+    if (!win) { toast.error('Popup blocked.'); return }
+    
+    win.document.write(`
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Enrollment Certificate - ${student.firstName} ${student.lastName}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Georgia', serif; padding: 60px; color: #111; }
+    .letterhead { text-align: center; margin-bottom: 40px; }
+    .letterhead h1 { font-size: 28px; color: #1d4ed8; margin-bottom: 10px; }
+    .letterhead p { font-size: 13px; color: #666; line-height: 1.6; }
+    .title { text-align: center; font-size: 22px; font-weight: bold; text-transform: uppercase; letter-spacing: 2px; margin: 40px 0; border-top: 2px solid #1d4ed8; border-bottom: 2px solid #1d4ed8; padding: 15px 0; }
+    .content { font-size: 15px; line-height: 1.8; text-align: justify; margin: 30px 0; }
+    .content p { margin-bottom: 20px; }
+    .highlight { font-weight: bold; color: #1d4ed8; }
+    .courses { margin: 20px 0; padding: 15px; background: #f9fafb; border-left: 4px solid #1d4ed8; }
+    .courses ul { list-style: none; padding: 0; }
+    .courses li { padding: 5px 0; }
+    .signature-section { margin-top: 80px; display: grid; grid-template-columns: 1fr 1fr; gap: 60px; }
+    .signature { text-align: center; }
+    .signature-line { border-top: 2px solid #333; padding-top: 8px; margin-top: 60px; font-size: 14px; }
+    .seal { text-align: center; margin-top: 40px; padding: 20px; border: 3px solid #1d4ed8; display: inline-block; font-weight: bold; color: #1d4ed8; }
+    @media print { button { display: none; } body { padding: 40px; } }
+  </style>
+</head>
+<body>
+  <div class="letterhead">
+    <h1>${settings.collegeName}</h1>
+    <p>${settings.address}</p>
+    <p>Phone: ${settings.phone} | Email: ${settings.email} | Website: ${settings.website}</p>
+  </div>
+  
+  <div class="title">Certificate of Enrollment</div>
+  
+  <div class="content">
+    <p style="text-align: right; color: #666;">Date: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+    
+    <p style="margin-top: 40px;">TO WHOM IT MAY CONCERN</p>
+    
+    <p>
+      This is to certify that <span class="highlight">${student.firstName} ${student.middleName} ${student.lastName}</span>, 
+      bearing Student ID <span class="highlight">${student.studentId}</span>, is currently enrolled as a 
+      <span class="highlight">${student.status}</span> student at ${settings.collegeName} for the 
+      <span class="highlight">${settings.academicYear}</span> academic year, <span class="highlight">${settings.semester}</span>.
+    </p>
+    
+    <p>
+      The student is registered in the <span class="highlight">${deptName(student.departmentId)}</span> department 
+      and is pursuing the following courses during the current semester:
+    </p>
+    
+    <div class="courses">
+      <ul>
+        ${enrolledCourses.length > 0 ? enrolledCourses.map(c => `
+          <li><strong>${c.code}</strong> - ${c.name} (${c.creditHours} credits)</li>
+        `).join('') : '<li>No active course enrollments on record.</li>'}
+      </ul>
+    </div>
+    
+    <p>
+      The student's enrollment commenced on <span class="highlight">${new Date(student.enrollmentDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span> 
+      and is in good academic standing as of the date of this certificate.
+    </p>
+    
+    <p>
+      This certificate is issued upon the student's request for official purposes and is valid as of the date mentioned above.
+    </p>
+  </div>
+  
+  <div class="signature-section">
+    <div class="signature">
+      <div class="signature-line">
+        Registrar's Signature<br>
+        ${settings.collegeName}
+      </div>
+    </div>
+    <div class="signature">
+      <div style="margin-top: 40px;">
+        <div class="seal">OFFICIAL SEAL</div>
+      </div>
+    </div>
+  </div>
+  
+  <div style="text-align: center; margin-top: 60px; padding-top: 20px; border-top: 1px solid #ddd; font-size: 11px; color: #666;">
+    <p>This is a computer-generated certificate issued by the Registrar's Office.</p>
+    <p>For verification, please contact: ${settings.email} | ${settings.phone}</p>
+  </div>
+  
+  <div style="text-align: center; margin-top: 30px;">
+    <button onclick="window.print()" style="background: #1d4ed8; color: white; border: none; padding: 12px 24px; font-size: 14px; cursor: pointer; border-radius: 6px;">Print Certificate</button>
+    <button onclick="window.close()" style="background: #6b7280; color: white; border: none; padding: 12px 24px; font-size: 14px; cursor: pointer; border-radius: 6px; margin-left: 10px;">Close</button>
+  </div>
+</body>
+</html>
+    `)
+    win.document.close()
+    toast.success('Enrollment certificate generated!')
+  }
+
+  const generateAdmissionLetter = (studentId: string) => {
+    const student = students.find(s => s.id === studentId)
+    if (!student) { toast.error('Student not found.'); return }
+    
+    const program = programs.find(p => p.id === student.programId)
+    
+    const win = window.open('', '_blank')
+    if (!win) { toast.error('Popup blocked.'); return }
+    
+    win.document.write(`
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Admission Letter - ${student.firstName} ${student.lastName}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Georgia', serif; padding: 60px; color: #111; }
+    .letterhead { text-align: center; margin-bottom: 40px; padding-bottom: 20px; border-bottom: 3px solid #1d4ed8; }
+    .letterhead h1 { font-size: 28px; color: #1d4ed8; margin-bottom: 10px; }
+    .letterhead p { font-size: 13px; color: #666; line-height: 1.6; }
+    .ref { text-align: right; font-size: 13px; color: #666; margin: 20px 0; }
+    .address { margin: 30px 0; font-size: 14px; }
+    .content { font-size: 15px; line-height: 1.8; text-align: justify; }
+    .content p { margin-bottom: 20px; }
+    .highlight { font-weight: bold; color: #1d4ed8; }
+    .congrats { text-align: center; font-size: 20px; font-weight: bold; color: #059669; margin: 30px 0; padding: 20px; background: #d1fae5; border-radius: 8px; }
+    .details { margin: 30px 0; padding: 20px; background: #f9fafb; border-left: 4px solid #1d4ed8; }
+    .details-grid { display: grid; grid-template-columns: 180px 1fr; gap: 10px; font-size: 14px; }
+    .details-grid .label { font-weight: bold; color: #333; }
+    .signature-section { margin-top: 60px; }
+    .signature-line { border-top: 2px solid #333; padding-top: 8px; margin-top: 60px; font-size: 14px; width: 250px; }
+    @media print { button { display: none; } body { padding: 40px; } }
+  </style>
+</head>
+<body>
+  <div class="letterhead">
+    <h1>${settings.collegeName}</h1>
+    <p>${settings.address}</p>
+    <p>Phone: ${settings.phone} | Email: ${settings.email} | Website: ${settings.website}</p>
+  </div>
+  
+  <div class="ref">
+    Ref: ADM/${new Date().getFullYear()}/${student.studentId}<br>
+    Date: ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}
+  </div>
+  
+  <div class="address">
+    <strong>${student.firstName} ${student.middleName} ${student.lastName}</strong><br>
+    ${student.address}<br>
+    Email: ${student.email}<br>
+    Phone: ${student.phone}
+  </div>
+  
+  <div style="margin: 30px 0; font-weight: bold; font-size: 16px;">
+    Subject: Letter of Admission for Academic Year ${settings.academicYear}
+  </div>
+  
+  <div class="content">
+    <p>Dear ${student.firstName} ${student.lastName},</p>
+    
+    <div class="congrats">
+      🎓 CONGRATULATIONS! 🎓<br>
+      <span style="font-size: 16px; font-weight: normal; color: #333; margin-top: 10px; display: block;">You have been admitted to ${settings.collegeName}</span>
+    </div>
+    
+    <p>
+      We are pleased to inform you that you have been <span class="highlight">admitted</span> to 
+      <span class="highlight">${settings.collegeName}</span> for the <span class="highlight">${settings.academicYear}</span> academic year.
+    </p>
+    
+    <div class="details">
+      <div class="details-grid">
+        <span class="label">Student ID:</span><span>${student.studentId}</span>
+        <span class="label">Program:</span><span>${program?.name || 'General Studies'}</span>
+        <span class="label">Department:</span><span>${deptName(student.departmentId)}</span>
+        <span class="label">Academic Year:</span><span>${student.academicYear}</span>
+        <span class="label">Semester:</span><span>${student.semester}</span>
+        <span class="label">Start Date:</span><span>${student.enrollmentDate}</span>
+      </div>
+    </div>
+    
+    <p>
+      Your admission is subject to the following conditions:
+    </p>
+    
+    <ul style="margin-left: 30px; margin-bottom: 20px; line-height: 1.8;">
+      <li>Payment of tuition fees before the commencement of classes</li>
+      <li>Submission of all required original documents for verification</li>
+      <li>Compliance with the institution's rules and regulations</li>
+      <li>Medical fitness certificate (if required by the program)</li>
+    </ul>
+    
+    <p>
+      Please report to the Registrar's Office on or before <span class="highlight">${new Date(student.enrollmentDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span> 
+      to complete your registration formalities.
+    </p>
+    
+    <p>
+      We look forward to welcoming you to our institution and wish you success in your academic journey.
+    </p>
+    
+    <p style="margin-top: 30px;">Yours sincerely,</p>
+  </div>
+  
+  <div class="signature-section">
+    <div class="signature-line">
+      Admissions Office<br>
+      ${settings.collegeName}
+    </div>
+  </div>
+  
+  <div style="margin-top: 50px; padding: 20px; background: #fef3c7; border-left: 4px solid #f59e0b; font-size: 13px;">
+    <strong>Important:</strong> This letter must be presented during registration along with original documents. 
+    For any queries, please contact our admissions office at ${settings.email} or ${settings.phone}.
+  </div>
+  
+  <div style="text-align: center; margin-top: 30px;">
+    <button onclick="window.print()" style="background: #1d4ed8; color: white; border: none; padding: 12px 24px; font-size: 14px; cursor: pointer; border-radius: 6px;">Print Letter</button>
+    <button onclick="window.close()" style="background: #6b7280; color: white; border: none; padding: 12px 24px; font-size: 14px; cursor: pointer; border-radius: 6px; margin-left: 10px;">Close</button>
+  </div>
+</body>
+</html>
+    `)
+    win.document.close()
+    toast.success('Admission letter generated!')
+  }
+
+  const generateStudentIDCard = (studentId: string) => {
+    const student = students.find(s => s.id === studentId)
+    if (!student) { toast.error('Student not found.'); return }
+    
+    const win = window.open('', '_blank')
+    if (!win) { toast.error('Popup blocked.'); return }
+    
+    win.document.write(`
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Student ID Card - ${student.firstName} ${student.lastName}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Arial', sans-serif; padding: 40px; background: #f3f4f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+    .id-card { width: 350px; height: 220px; background: linear-gradient(135deg, #1d4ed8 0%, #3b82f6 100%); border-radius: 15px; padding: 20px; color: white; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+    .id-header { text-align: center; border-bottom: 2px solid rgba(255,255,255,0.3); padding-bottom: 10px; margin-bottom: 15px; }
+    .id-header h1 { font-size: 16px; font-weight: bold; margin-bottom: 2px; }
+    .id-header p { font-size: 10px; opacity: 0.9; }
+    .id-content { display: grid; grid-template-columns: 80px 1fr; gap: 15px; }
+    .photo-placeholder { width: 80px; height: 100px; background: white; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #1d4ed8; font-size: 36px; font-weight: bold; }
+    .info { font-size: 12px; }
+    .info-row { margin-bottom: 6px; }
+    .info-row .label { font-size: 9px; opacity: 0.8; text-transform: uppercase; letter-spacing: 0.5px; }
+    .info-row .value { font-weight: bold; font-size: 13px; }
+    .id-number { position: absolute; bottom: 15px; right: 20px; font-size: 14px; font-weight: bold; background: rgba(255,255,255,0.2); padding: 5px 12px; border-radius: 20px; }
+    @media print { body { background: white; padding: 0; } .id-card { box-shadow: none; margin: 20px; } button { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="id-card">
+    <div class="id-header">
+      <h1>${settings.logoText || 'ZTC'}</h1>
+      <p>${settings.collegeName}</p>
+    </div>
+    <div class="id-content">
+      <div class="photo-placeholder">
+        ${student.firstName.charAt(0)}${student.lastName.charAt(0)}
+      </div>
+      <div class="info">
+        <div class="info-row">
+          <div class="label">Student Name</div>
+          <div class="value">${student.firstName} ${student.lastName}</div>
+        </div>
+        <div class="info-row">
+          <div class="label">Department</div>
+          <div class="value">${deptName(student.departmentId)}</div>
+        </div>
+        <div class="info-row">
+          <div class="label">Academic Year</div>
+          <div class="value">${student.academicYear}</div>
+        </div>
+        <div class="info-row">
+          <div class="label">Valid Until</div>
+          <div class="value">${new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}</div>
+        </div>
+      </div>
+    </div>
+    <div class="id-number">${student.studentId}</div>
+  </div>
+  
+  <div style="position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px;">
+    <button onclick="window.print()" style="background: #1d4ed8; color: white; border: none; padding: 12px 24px; font-size: 14px; cursor: pointer; border-radius: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Print ID Card</button>
+    <button onclick="window.close()" style="background: #6b7280; color: white; border: none; padding: 12px 24px; font-size: 14px; cursor: pointer; border-radius: 6px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">Close</button>
+  </div>
+</body>
+</html>
+    `)
+    win.document.close()
+    toast.success('Student ID card generated!')
+  }
+
   const exportRows = (base: string, title: string, rows: Record<string, unknown>[], format: 'csv' | 'excel' | 'pdf') => {
     if (!rows.length) { toast.error('Nothing to export for this report.'); return }
     if (format === 'csv') downloadCSV(`${base}.csv`, rows)
@@ -234,8 +700,8 @@ export function HRPage() {
     )},
   ]
 
-  const tabs = ['overview', 'staff', 'qualifications', 'attendance', 'departments', 'permissions', 'reports'] as const
-  const tabLabels: Record<string, string> = { overview: 'Overview', staff: 'Staff Directory', qualifications: 'Qualifications', attendance: 'Staff Attendance', departments: 'Staff Departments', permissions: 'Staff Permissions', reports: 'Staff Reports' }
+  const tabs = ['overview', 'staff', 'qualifications', 'attendance', 'departments', 'permissions', 'institution', 'documents', 'reports'] as const
+  const tabLabels: Record<string, string> = { overview: 'Overview', staff: 'Staff Directory', qualifications: 'Qualifications', attendance: 'Staff Attendance', departments: 'Staff Departments', permissions: 'Staff Permissions', institution: 'Institution Management', documents: 'Document Management', reports: 'Staff Reports' }
 
   const attendanceStaffRows = [
     ...teachers.map(t => ({ key: t.id, type: 'Teacher', badge: t.teacherId, name: `${t.firstName} ${t.lastName}` })),
@@ -409,6 +875,306 @@ export function HRPage() {
         </Card>
       )}
 
+      {tab === 'institution' && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Institution Profile & Contact</CardTitle>
+              <CardDescription>Basic institution information displayed across the system.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <div className="sm:col-span-2"><Label>Institution Name</Label><Input value={settings.collegeName} onChange={e => updateSettings({ collegeName: e.target.value })} /></div>
+                <div><Label>Logo Text / Abbreviation</Label><Input value={settings.logoText} onChange={e => updateSettings({ logoText: e.target.value })} placeholder="ZTC" /></div>
+                <div><Label>Phone Number</Label><Input value={settings.phone} onChange={e => updateSettings({ phone: e.target.value })} /></div>
+                <div className="sm:col-span-2"><Label>Physical Address</Label><Input value={settings.address} onChange={e => updateSettings({ address: e.target.value })} /></div>
+                <div><Label>Email Address</Label><Input type="email" value={settings.email} onChange={e => updateSettings({ email: e.target.value })} /></div>
+                <div><Label>Website URL</Label><Input value={settings.website} onChange={e => updateSettings({ website: e.target.value })} /></div>
+              </div>
+              <Button onClick={() => toast.success('Institution profile saved.')}>Save Profile</Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Academic Calendar & Policies</CardTitle>
+              <CardDescription>Configure academic year, semester, and institutional policies.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                <div><Label>Academic Year</Label><Select value={settings.academicYear} onChange={e => updateSettings({ academicYear: e.target.value })}><option>2026/2027</option><option>2025/2026</option><option>2027/2028</option><option>2024/2025</option></Select></div>
+                <div><Label>Current Semester</Label><Select value={settings.semester} onChange={e => updateSettings({ semester: e.target.value })}><option>Semester I</option><option>Semester II</option><option>Summer</option></Select></div>
+              </div>
+              <div className="rounded-lg bg-muted/40 p-4 space-y-3">
+                <p className="text-sm font-medium">Attendance Policies</p>
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                  <div><Label>Late Threshold (minutes)</Label><Input type="number" value={settings.attendanceRules.lateThresholdMinutes} onChange={e => updateSettings({ attendanceRules: { ...settings.attendanceRules, lateThresholdMinutes: Number(e.target.value) } })} /></div>
+                  <div><Label>Minimum Attendance (%)</Label><Input type="number" value={settings.attendanceRules.minimumAttendancePercent} onChange={e => updateSettings({ attendanceRules: { ...settings.attendanceRules, minimumAttendancePercent: Number(e.target.value) } })} /></div>
+                </div>
+              </div>
+              <div className="rounded-lg bg-muted/40 p-4 space-y-3">
+                <p className="text-sm font-medium">Financial Policies</p>
+                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
+                  <div><Label>Currency Code</Label><Input value={settings.finance?.currency || 'ETB'} onChange={e => updateSettings({ finance: { penaltyPerDay: settings.finance?.penaltyPerDay || 10, currency: e.target.value } })} /></div>
+                  <div><Label>Late Payment Penalty (per day)</Label><Input type="number" value={settings.finance?.penaltyPerDay || 10} onChange={e => updateSettings({ finance: { currency: settings.finance?.currency || 'ETB', penaltyPerDay: Number(e.target.value) } })} /></div>
+                </div>
+              </div>
+              <Button onClick={() => toast.success('Academic settings saved.')}>Save Settings</Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Grading System Configuration</CardTitle>
+              <CardDescription>Define the institution's grading scale used for all examinations.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm border border-border">
+                  <thead className="bg-muted/40">
+                    <tr className="border-b border-border">
+                      <th className="text-left px-3 py-2 text-muted-foreground">Grade</th>
+                      <th className="text-left px-3 py-2 text-muted-foreground">Min %</th>
+                      <th className="text-left px-3 py-2 text-muted-foreground">Max %</th>
+                      <th className="text-left px-3 py-2 text-muted-foreground">Grade Points</th>
+                      <th className="px-3 py-2"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {settings.gradingScale.map((g, i) => (
+                      <tr key={i} className="border-b border-border/60">
+                        <td className="px-3 py-2"><Input value={g.grade} className="h-8 w-16" onChange={e => updateSettings({ gradingScale: settings.gradingScale.map((x, xi) => xi === i ? { ...x, grade: e.target.value } : x) })} /></td>
+                        <td className="px-3 py-2"><Input type="number" value={g.min} className="h-8 w-16" onChange={e => updateSettings({ gradingScale: settings.gradingScale.map((x, xi) => xi === i ? { ...x, min: Number(e.target.value) } : x) })} /></td>
+                        <td className="px-3 py-2"><Input type="number" value={g.max} className="h-8 w-16" onChange={e => updateSettings({ gradingScale: settings.gradingScale.map((x, xi) => xi === i ? { ...x, max: Number(e.target.value) } : x) })} /></td>
+                        <td className="px-3 py-2"><Input type="number" step="0.25" value={g.points} className="h-8 w-20" onChange={e => updateSettings({ gradingScale: settings.gradingScale.map((x, xi) => xi === i ? { ...x, points: Number(e.target.value) } : x) })} /></td>
+                        <td className="px-3 py-2"><Button size="sm" variant="outline" onClick={() => updateSettings({ gradingScale: settings.gradingScale.filter((_, xi) => xi !== i) })}>Remove</Button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <Button variant="outline" onClick={() => updateSettings({ gradingScale: [...settings.gradingScale, { grade: '', min: 0, max: 0, points: 0 }] })}>Add Grade Level</Button>
+              <Button onClick={() => toast.success('Grading scale saved.')}>Save Grading Scale</Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Branches & Campuses</CardTitle>
+              <CardDescription>Manage institutional branches (use Departments tab to create branch/campus units).</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">
+                Branches and campuses can be represented as departments. Create a department named "Main Campus", "Branch A", etc., and assign staff and students accordingly.
+              </p>
+              <Button variant="outline" onClick={() => setTab('departments')}>Go to Departments</Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Working Days & Holidays</CardTitle>
+              <CardDescription>Configure institutional calendar (future enhancement).</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-3">Holiday configuration will be added in a future update. Currently, the system operates on a Monday-Saturday schedule as defined in timetables.</p>
+              <div className="rounded-lg border border-border p-3 text-sm">
+                <p className="font-medium mb-2">Default Working Days:</p>
+                <div className="flex gap-2 flex-wrap">
+                  {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map(day => (
+                    <span key={day} className="px-3 py-1 bg-primary/10 text-primary rounded-md">{day}</span>
+                  ))}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'documents' && (
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Document Management System</CardTitle>
+              <CardDescription>Centralized document storage and certificate generation for students and staff.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+                <Button variant="outline" className="h-24 flex-col" onClick={() => navigate('/registrar')}>
+                  <FileText size={24} className="mb-2" />
+                  <span className="font-medium">Student Documents</span>
+                  <span className="text-xs text-muted-foreground">Transcripts, certificates, records</span>
+                </Button>
+                <Button variant="outline" className="h-24 flex-col" onClick={() => setTab('qualifications')}>
+                  <Award size={24} className="mb-2" />
+                  <span className="font-medium">Staff Certificates</span>
+                  <span className="text-xs text-muted-foreground">Qualifications, degrees</span>
+                </Button>
+                <Button variant="outline" className="h-24 flex-col" onClick={() => navigate('/students')}>
+                  <UserCheck size={24} className="mb-2" />
+                  <span className="font-medium">Student ID Cards</span>
+                  <span className="text-xs text-muted-foreground">Generate and print IDs</span>
+                </Button>
+                <Button variant="outline" className="h-24 flex-col" onClick={() => navigate('/registrar')}>
+                  <FileCheck2 size={24} className="mb-2" />
+                  <span className="font-medium">Admission Letters</span>
+                  <span className="text-xs text-muted-foreground">Acceptance documents</span>
+                </Button>
+                <Button variant="outline" className="h-24 flex-col" onClick={() => navigate('/finance')}>
+                  <ClipboardCheck size={24} className="mb-2" />
+                  <span className="font-medium">Payment Receipts</span>
+                  <span className="text-xs text-muted-foreground">Fee payment records</span>
+                </Button>
+                <Button variant="outline" className="h-24 flex-col" onClick={() => navigate('/registrar')}>
+                  <FileSpreadsheet size={24} className="mb-2" />
+                  <span className="font-medium">Enrollment Certificates</span>
+                  <span className="text-xs text-muted-foreground">Proof of enrollment</span>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Generate Institutional Documents</CardTitle>
+              <CardDescription>Create official letters, certificates, and transcripts for students and staff.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="rounded-lg border border-border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-sm">Student Transcripts</p>
+                    <p className="text-xs text-muted-foreground mt-1">Generate official academic transcripts with grades and credits.</p>
+                  </div>
+                  <Button size="sm" onClick={() => setDocGenType('transcript')}>Generate</Button>
+                </div>
+              </div>
+              <div className="rounded-lg border border-border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-sm">Enrollment Certificates</p>
+                    <p className="text-xs text-muted-foreground mt-1">Proof of enrollment for currently registered students.</p>
+                  </div>
+                  <Button size="sm" onClick={() => setDocGenType('enrollment')}>Generate</Button>
+                </div>
+              </div>
+              <div className="rounded-lg border border-border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-sm">Admission Letters</p>
+                    <p className="text-xs text-muted-foreground mt-1">Official acceptance letters for newly admitted students.</p>
+                  </div>
+                  <Button size="sm" onClick={() => setDocGenType('admission')}>Generate</Button>
+                </div>
+              </div>
+              <div className="rounded-lg border border-border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-sm">Student ID Cards</p>
+                    <p className="text-xs text-muted-foreground mt-1">Generate and print student identification cards.</p>
+                  </div>
+                  <Button size="sm" onClick={() => setDocGenType('id-card')}>Generate</Button>
+                </div>
+              </div>
+              <div className="rounded-lg border border-border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-sm">Staff Credentials</p>
+                    <p className="text-xs text-muted-foreground mt-1">Generate and print staff login credentials slips.</p>
+                  </div>
+                  <Button size="sm" onClick={() => { setTab('staff'); toast.success('Register new staff to generate credentials.') }}>Generate</Button>
+                </div>
+              </div>
+              <div className="rounded-lg border border-border p-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-sm">Payment Receipts</p>
+                    <p className="text-xs text-muted-foreground mt-1">Official payment receipts for student fee payments.</p>
+                  </div>
+                  <Button size="sm" onClick={() => { navigate('/finance'); toast.success('Opening finance module for receipts.') }}>View/Print</Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Download Institutional Documents</CardTitle>
+              <CardDescription>Export comprehensive institution-wide reports and records.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <div className="flex items-center justify-between p-3 border border-border rounded-lg">
+                <span className="text-sm">Complete Staff Directory</span>
+                <Button size="sm" variant="outline" onClick={() => { setTab('reports'); toast.info('Opening staff reports tab.') }}>Download</Button>
+              </div>
+              <div className="flex items-center justify-between p-3 border border-border rounded-lg">
+                <span className="text-sm">Student Enrollment Report</span>
+                <Button size="sm" variant="outline" onClick={() => { navigate('/reports'); toast.info('Opening institutional reports.') }}>Download</Button>
+              </div>
+              <div className="flex items-center justify-between p-3 border border-border rounded-lg">
+                <span className="text-sm">Financial Summary</span>
+                <Button size="sm" variant="outline" onClick={() => { navigate('/finance'); toast.info('Opening finance reports.') }}>Download</Button>
+              </div>
+              <div className="flex items-center justify-between p-3 border border-border rounded-lg">
+                <span className="text-sm">Department Staffing</span>
+                <Button size="sm" variant="outline" onClick={() => { setTab('reports'); toast.info('Opening department reports.') }}>Download</Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Document Access Permissions</CardTitle>
+              <CardDescription>Control which roles can view, edit, or generate institutional documents.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-muted-foreground mb-4">Document access is controlled by role-based permissions configured in the Permissions tab. Super Administrators have full document access by default.</p>
+              <div className="rounded-lg border border-border overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/40">
+                    <tr className="border-b border-border text-left">
+                      <th className="px-3 py-2 text-muted-foreground">Document Type</th>
+                      <th className="px-3 py-2 text-muted-foreground">View Access</th>
+                      <th className="px-3 py-2 text-muted-foreground">Generate/Edit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-border/60">
+                      <td className="px-3 py-2">Student Documents</td>
+                      <td className="px-3 py-2 text-muted-foreground">Registrar, Admins</td>
+                      <td className="px-3 py-2 text-muted-foreground">Registrar</td>
+                    </tr>
+                    <tr className="border-b border-border/60">
+                      <td className="px-3 py-2">Staff Certificates</td>
+                      <td className="px-3 py-2 text-muted-foreground">HR Admin, Dept Head</td>
+                      <td className="px-3 py-2 text-muted-foreground">HR Admin</td>
+                    </tr>
+                    <tr className="border-b border-border/60">
+                      <td className="px-3 py-2">Financial Records</td>
+                      <td className="px-3 py-2 text-muted-foreground">Finance Admin, Registrar</td>
+                      <td className="px-3 py-2 text-muted-foreground">Finance Admin</td>
+                    </tr>
+                    <tr className="border-b border-border/60">
+                      <td className="px-3 py-2">Transcripts</td>
+                      <td className="px-3 py-2 text-muted-foreground">Registrar, Teachers, Students (own)</td>
+                      <td className="px-3 py-2 text-muted-foreground">Registrar</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2">Admission Letters</td>
+                      <td className="px-3 py-2 text-muted-foreground">Registrar, Admins</td>
+                      <td className="px-3 py-2 text-muted-foreground">Registrar</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-4">
+                <Button variant="outline" onClick={() => setTab('permissions')}>Configure Role Permissions</Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {tab === 'reports' && (
         <div className="space-y-4">
           <Card>
@@ -552,6 +1318,73 @@ export function HRPage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!docGenType} onOpenChange={v => !v && setDocGenType(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <div>
+              <DialogTitle>
+                {docGenType === 'transcript' && 'Generate Student Transcript'}
+                {docGenType === 'enrollment' && 'Generate Enrollment Certificate'}
+                {docGenType === 'admission' && 'Generate Admission Letter'}
+                {docGenType === 'id-card' && 'Generate Student ID Card'}
+              </DialogTitle>
+              <DialogDescription>Select a student to generate the document.</DialogDescription>
+            </div>
+            <DialogClose onClose={() => setDocGenType(null)} />
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Select Student</Label>
+              <Select value={docGenStudent} onChange={e => setDocGenStudent(e.target.value)}>
+                <option value="">-- Choose a student --</option>
+                {students.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.studentId} - {s.firstName} {s.lastName} ({deptName(s.departmentId)})
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="flex justify-end gap-2 border-t pt-4">
+              <Button variant="outline" onClick={() => setDocGenType(null)}>Cancel</Button>
+              <Button onClick={() => {
+                console.log('Generate button clicked', { docGenStudent, docGenType })
+                
+                if (!docGenStudent) { 
+                  console.log('No student selected')
+                  toast.error('Please select a student.') 
+                  return 
+                }
+                
+                console.log('Attempting to generate document...')
+                
+                try {
+                  if (docGenType === 'transcript') {
+                    console.log('Generating transcript')
+                    generateTranscript(docGenStudent)
+                  } else if (docGenType === 'enrollment') {
+                    console.log('Generating enrollment certificate')
+                    generateEnrollmentCertificate(docGenStudent)
+                  } else if (docGenType === 'admission') {
+                    console.log('Generating admission letter')
+                    generateAdmissionLetter(docGenStudent)
+                  } else if (docGenType === 'id-card') {
+                    console.log('Generating ID card')
+                    generateStudentIDCard(docGenStudent)
+                  }
+                  
+                  console.log('Document generation complete')
+                  setDocGenType(null)
+                  setDocGenStudent('')
+                } catch (error) {
+                  console.error('Document generation error:', error)
+                  toast.error('Failed to generate document. Check console for details.')
+                }
+              }}>Generate Document</Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

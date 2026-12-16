@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { storageService } from '@/services/storage.service'
 import { createSeedData } from '@/services/seed.service'
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, BorrowRecord, Book, CurrentSession, CourseMaterial, Assignment, AssignmentSubmission, OnlineClass, Discount, Invoice, InstallmentPlan, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord, Parent } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, BorrowRecord, Book, CurrentSession, CourseMaterial, Assignment, AssignmentSubmission, OnlineClass, Discount, Invoice, InstallmentPlan, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord, Parent, Message, MessageThread, Vehicle, Driver, TransportRoute, TransportSchedule, TransportAssignment } from '@/types'
 
 type EntityMap = {
   students: Student; teachers: Teacher; admins: Administrator; departments: Department; programs: Program; courses: Course;
@@ -11,6 +11,8 @@ type EntityMap = {
   admissions: AdmissionApplication; studentDocuments: StudentDocument; transfers: StudentTransfer;
   staffQualifications: StaffQualification; staffAttendance: StaffAttendanceRecord;
   parents: Parent;
+  messages: Message; messageThreads: MessageThread;
+  vehicles: Vehicle; drivers: Driver; transportRoutes: TransportRoute; transportSchedules: TransportSchedule; transportAssignments: TransportAssignment;
   materials: CourseMaterial; assignments: Assignment; submissions: AssignmentSubmission; onlineClasses: OnlineClass; discounts: Discount; invoices: Invoice; installmentPlans: InstallmentPlan;
 }
 
@@ -48,8 +50,15 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (!Array.isArray(existing.staffQualifications)) existing.staffQualifications = seeded.staffQualifications
       if (!Array.isArray(existing.staffAttendance)) existing.staffAttendance = seeded.staffAttendance
       if (!Array.isArray(existing.parents)) existing.parents = seeded.parents
+      if (!Array.isArray(existing.messages)) existing.messages = []
+      if (!Array.isArray(existing.messageThreads)) existing.messageThreads = []
+      if (!Array.isArray(existing.vehicles)) existing.vehicles = []
+      if (!Array.isArray(existing.drivers)) existing.drivers = []
+      if (!Array.isArray(existing.transportRoutes)) existing.transportRoutes = []
+      if (!Array.isArray(existing.transportSchedules)) existing.transportSchedules = []
+      if (!Array.isArray(existing.transportAssignments)) existing.transportAssignments = []
 
-const existingAdminIds = new Set((existing.admins || []).map((a: any) => a.adminId))
+      const existingAdminIds = new Set((existing.admins || []).map((a: any) => a.adminId))
       const missingAdmins = seeded.admins.filter((a: any) => !existingAdminIds.has(a.adminId))
       if (missingAdmins.length > 0) existing.admins = [...(existing.admins || []), ...missingAdmins]
 
@@ -94,6 +103,8 @@ const existingAdminIds = new Set((existing.admins || []).map((a: any) => a.admin
       admissions: s.admissions, studentDocuments: s.studentDocuments, transfers: s.transfers,
       staffQualifications: s.staffQualifications, staffAttendance: s.staffAttendance,
       parents: s.parents,
+      messages: s.messages, messageThreads: s.messageThreads,
+      vehicles: s.vehicles, drivers: s.drivers, transportRoutes: s.transportRoutes, transportSchedules: s.transportSchedules, transportAssignments: s.transportAssignments,
       materials: s.materials, assignments: s.assignments, submissions: s.submissions, onlineClasses: s.onlineClasses, discounts: s.discounts, invoices: s.invoices, installmentPlans: s.installmentPlans,
       settings: s.settings,
     }
@@ -137,6 +148,8 @@ const existingAdminIds = new Set((existing.admins || []).map((a: any) => a.admin
       fees: [], payments: [], announcements: [], notifications: [],
       books: [], borrowRecords: [], materials: [], assignments: [], submissions: [], onlineClasses: [], discounts: [], invoices: [], installmentPlans: [],
       admissions: [], studentDocuments: [], transfers: [], staffQualifications: [], staffAttendance: [], parents: [],
+      messages: [], messageThreads: [],
+      vehicles: [], drivers: [], transportRoutes: [], transportSchedules: [], transportAssignments: [],
     }
     storageService.save(cleared)
     set({ ...cleared, initialized: true })

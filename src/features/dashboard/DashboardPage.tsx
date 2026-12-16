@@ -10,6 +10,7 @@ import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tool
 import { Avatar } from '@/components/common/Avatar'
 import { formatCurrency, formatDate, percent } from '@/lib/utils'
 import { Badge, statusVariant } from '@/components/ui/badge'
+import { toast } from 'sonner'
 
 const COLORS = ['#2563eb', '#0f766e', '#d97706', '#7c3aed', '#dc2626', '#0891b2']
 
@@ -114,10 +115,10 @@ export function DashboardPage() {
         />
 
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="My Courses" value={myCourses.length} icon={BookOpen} tone="blue" />
-          <StatCard title="My Students" value={myStudents.length} icon={GraduationCap} tone="green" />
-          <StatCard title="Attendance Rate" value={`${overallAttRate}%`} icon={CalendarCheck} tone={overallAttRate >= 75 ? 'green' : 'rose'} />
-          <StatCard title="Pending Grades" value={pendingGrades.length} icon={TrendingUp} tone={pendingGrades.length > 0 ? 'amber' : 'green'} />
+          <StatCard title="My Courses" value={myCourses.length} icon={BookOpen} tone="blue" onClick={() => navigate('/courses')} />
+          <StatCard title="My Students" value={myStudents.length} icon={GraduationCap} tone="green" onClick={() => navigate('/students')} />
+          <StatCard title="Attendance Rate" value={`${overallAttRate}%`} icon={CalendarCheck} tone={overallAttRate >= 75 ? 'green' : 'rose'} onClick={() => navigate('/attendance')} />
+          <StatCard title="Pending Grades" value={pendingGrades.length} icon={TrendingUp} tone={pendingGrades.length > 0 ? 'amber' : 'green'} onClick={() => navigate('/exams')} />
         </div>
 
         <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
@@ -297,10 +298,10 @@ export function DashboardPage() {
         />
 
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="Enrolled Courses" value={myCourses.length} icon={BookOpen} tone="blue" />
-          <StatCard title="Attendance Rate" value={`${attRate}%`} icon={CalendarCheck} tone={attRate >= 75 ? 'green' : 'rose'} />
-          <StatCard title="Outstanding Fees" value={formatCurrency(outstanding)} icon={Wallet} tone={outstanding > 0 ? 'rose' : 'green'} />
-          <StatCard title="Notifications" value={unreadNotifications.length} icon={Bell} tone="amber" />
+          <StatCard title="Enrolled Courses" value={myCourses.length} icon={BookOpen} tone="blue" onClick={() => navigate('/courses')} />
+          <StatCard title="Attendance Rate" value={`${attRate}%`} icon={CalendarCheck} tone={attRate >= 75 ? 'green' : 'rose'} onClick={() => navigate('/attendance')} />
+          <StatCard title="Outstanding Fees" value={formatCurrency(outstanding)} icon={Wallet} tone={outstanding > 0 ? 'rose' : 'green'} onClick={() => navigate('/finance')} />
+          <StatCard title="Notifications" value={unreadNotifications.length} icon={Bell} tone="amber" onClick={() => toast.info('Check notifications in the top bar')} />
         </div>
 
         <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
@@ -615,17 +616,17 @@ const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 
 
         {}
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="Total Employees" value={totalEmployees} icon={Users} tone="blue" />
-          <StatCard title="Active Employees" value={activeEmployees} icon={Users} tone="green" />
-          <StatCard title="On Leave" value={onLeave} icon={CalendarCheck} tone="amber" />
-          <StatCard title="New Employees (12 mo.)" value={newEmployees.length} icon={UserPlus} tone="violet" />
+          <StatCard title="Total Employees" value={totalEmployees} icon={Users} tone="blue" onClick={() => navigate('/hr')} />
+          <StatCard title="Active Employees" value={activeEmployees} icon={Users} tone="green" onClick={() => navigate('/hr')} />
+          <StatCard title="On Leave" value={onLeave} icon={CalendarCheck} tone="amber" onClick={() => navigate('/hr')} />
+          <StatCard title="New Employees (12 mo.)" value={newEmployees.length} icon={UserPlus} tone="violet" onClick={() => navigate('/hr')} />
         </div>
 
         {}
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <StatCard title="Total Teachers" value={totalTeachers} icon={GraduationCap} tone="blue" />
-          <StatCard title="Active Teachers" value={activeTeachers} icon={GraduationCap} tone="green" />
-          <StatCard title="Departments with Teachers" value={deptBreakdown.length} icon={Building2} tone="violet" />
+          <StatCard title="Total Teachers" value={totalTeachers} icon={GraduationCap} tone="blue" onClick={() => navigate('/teachers')} />
+          <StatCard title="Active Teachers" value={activeTeachers} icon={GraduationCap} tone="green" onClick={() => navigate('/teachers')} />
+          <StatCard title="Departments with Teachers" value={deptBreakdown.length} icon={Building2} tone="violet" onClick={() => navigate('/departments')} />
         </div>
 
         <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
@@ -777,10 +778,10 @@ const recentHires = [...allStaff].sort((a, b) => (a.createdAt < b.createdAt ? 1 
         />
 
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="Total Students" value={students.length} icon={GraduationCap} tone="blue" />
-          <StatCard title="Recently Added Students" value={recentStudents.length} icon={UserPlus} tone="green" />
-          <StatCard title="Pending Admissions" value={pendingAdmissions.length} icon={FileText} tone={pendingAdmissions.length > 0 ? 'amber' : 'green'} />
-          <StatCard title="Active Enrollments" value={activeEnrollments.length} icon={ClipboardCheck} tone="violet" />
+          <StatCard title="Total Students" value={students.length} icon={GraduationCap} tone="blue" onClick={() => navigate('/students')} />
+          <StatCard title="Recently Added Students" value={recentStudents.length} icon={UserPlus} tone="green" onClick={() => navigate('/students')} />
+          <StatCard title="Pending Admissions" value={pendingAdmissions.length} icon={FileText} tone={pendingAdmissions.length > 0 ? 'amber' : 'green'} onClick={() => navigate('/registrar')} />
+          <StatCard title="Active Enrollments" value={activeEnrollments.length} icon={ClipboardCheck} tone="violet" onClick={() => navigate('/enrollments')} />
         </div>
 
         <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
@@ -868,16 +869,16 @@ if (isLibrarian) {
       <div className='space-y-6'>
         <PageHeader title='Librarian Dashboard' description='Library overview, borrow activity, overdue tracking, and incident reports.' breadcrumbs={[{ label: 'Home' }, { label: 'Library Dashboard' }]} action={<Button onClick={() => navigate('/library')}><BookOpen size={16} />Open Library</Button>} />
         <div className='grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'>
-          <StatCard title='Total Book Copies' value={totalBooks} icon={BookOpen} tone='blue' />
-          <StatCard title='Available Now' value={totalAvailable} icon={BookOpen} tone='green' />
-          <StatCard title='Currently Borrowed' value={totalBorrowed} icon={TrendingUp} tone='amber' />
-          <StatCard title='Overdue' value={totalOverdue} icon={Bell} tone='rose' />
+          <StatCard title='Total Book Copies' value={totalBooks} icon={BookOpen} tone='blue' onClick={() => navigate('/library')} />
+          <StatCard title='Available Now' value={totalAvailable} icon={BookOpen} tone='green' onClick={() => navigate('/library')} />
+          <StatCard title='Currently Borrowed' value={totalBorrowed} icon={TrendingUp} tone='amber' onClick={() => navigate('/library')} />
+          <StatCard title='Overdue' value={totalOverdue} icon={Bell} tone='rose' onClick={() => navigate('/library')} />
         </div>
         <div className='grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'>
-          <StatCard title='Lost Books' value={totalLost} icon={Bell} tone='rose' />
-          <StatCard title='Damaged Books' value={totalDamaged} icon={Bell} tone='amber' />
-          <StatCard title='Total Fines (ETB)' value={totalFines} icon={Wallet} tone='violet' />
-          <StatCard title='Availability Rate' value={availabilityRate + '%'} icon={TrendingUp} tone={availabilityRate >= 70 ? 'green' : 'rose'} />
+          <StatCard title='Lost Books' value={totalLost} icon={Bell} tone='rose' onClick={() => navigate('/library')} />
+          <StatCard title='Damaged Books' value={totalDamaged} icon={Bell} tone='amber' onClick={() => navigate('/library')} />
+          <StatCard title='Total Fines (ETB)' value={totalFines} icon={Wallet} tone='violet' onClick={() => navigate('/library')} />
+          <StatCard title='Availability Rate' value={availabilityRate + '%'} icon={TrendingUp} tone={availabilityRate >= 70 ? 'green' : 'rose'} onClick={() => navigate('/library')} />
         </div>
         <div className='grid gap-4 grid-cols-1 lg:grid-cols-2'>
           <Card>
@@ -999,17 +1000,17 @@ if (isLibrarian) {
         />
 
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="Total Books (copies)" value={totalBooks} icon={BookOpen} tone="blue" />
-          <StatCard title="Available Now" value={totalAvailable} icon={BookOpen} tone="green" />
-          <StatCard title="Currently Borrowed" value={totalBorrowed} icon={TrendingUp} tone="amber" />
-          <StatCard title="Overdue" value={totalOverdue} icon={Bell} tone="rose" />
+          <StatCard title="Total Books (copies)" value={totalBooks} icon={BookOpen} tone="blue" onClick={() => navigate('/library')} />
+          <StatCard title="Available Now" value={totalAvailable} icon={BookOpen} tone="green" onClick={() => navigate('/library')} />
+          <StatCard title="Currently Borrowed" value={totalBorrowed} icon={TrendingUp} tone="amber" onClick={() => navigate('/library')} />
+          <StatCard title="Overdue" value={totalOverdue} icon={Bell} tone="rose" onClick={() => navigate('/library')} />
         </div>
 
         <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="Lost Books" value={totalLost} icon={Bell} tone="rose" />
-          <StatCard title="Damaged Books" value={totalDamaged} icon={Bell} tone="amber" />
-          <StatCard title="Total Fines (ETB)" value={totalFines} icon={Wallet} tone="violet" />
-          <StatCard title="Availability Rate" value={`${availabilityRate}%`} icon={TrendingUp} tone={availabilityRate >= 70 ? 'green' : 'rose'} />
+          <StatCard title="Lost Books" value={totalLost} icon={Bell} tone="rose" onClick={() => navigate('/library')} />
+          <StatCard title="Damaged Books" value={totalDamaged} icon={Bell} tone="amber" onClick={() => navigate('/library')} />
+          <StatCard title="Total Fines (ETB)" value={totalFines} icon={Wallet} tone="violet" onClick={() => navigate('/library')} />
+          <StatCard title="Availability Rate" value={`${availabilityRate}%`} icon={TrendingUp} tone={availabilityRate >= 70 ? 'green' : 'rose'} onClick={() => navigate('/library')} />
         </div>
 
         <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
@@ -1293,12 +1294,12 @@ if (isLibrarian) {
       <PageHeader title="Executive Dashboard" description="Overview of Zion Technology College academic and operational performance." breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-        <StatCard title="Total Students" value={students.length} icon={GraduationCap} trend={12} tone="blue" />
-        <StatCard title="Total Teachers" value={teachers.length} icon={Users} trend={4} tone="green" />
-        <StatCard title="Total Courses" value={courses.length} icon={BookOpen} trend={8} tone="violet" />
-        <StatCard title="Active Departments" value={departments.filter(d => d.status === 'Active').length} icon={Building2} trend={0} trendLabel="no change" tone="amber" />
-        <StatCard title="Today's Attendance" value={`${adminStats?.attRate ?? 0}%`} icon={CalendarCheck} trend={2.5} tone="green" />
-        <StatCard title="Outstanding Payments" value={formatCurrency(adminStats?.outstanding ?? 0)} icon={Wallet} trend={-3.2} trendLabel="vs last month" tone="rose" />
+        <StatCard title="Total Students" value={students.length} icon={GraduationCap} trend={12} tone="blue" onClick={() => navigate('/students')} />
+        <StatCard title="Total Teachers" value={teachers.length} icon={Users} trend={4} tone="green" onClick={() => navigate('/teachers')} />
+        <StatCard title="Total Courses" value={courses.length} icon={BookOpen} trend={8} tone="violet" onClick={() => navigate('/courses')} />
+        <StatCard title="Active Departments" value={departments.filter(d => d.status === 'Active').length} icon={Building2} trend={0} trendLabel="no change" tone="amber" onClick={() => navigate('/departments')} />
+        <StatCard title="Today's Attendance" value={`${adminStats?.attRate ?? 0}%`} icon={CalendarCheck} trend={2.5} tone="green" onClick={() => navigate('/attendance')} />
+        <StatCard title="Outstanding Payments" value={formatCurrency(adminStats?.outstanding ?? 0)} icon={Wallet} trend={-3.2} trendLabel="vs last month" tone="rose" onClick={() => navigate('/finance')} />
       </div>
 
       <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">

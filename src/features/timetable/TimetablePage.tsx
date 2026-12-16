@@ -38,9 +38,119 @@ export function TimetablePage() {
     const conflict = timetables.find(t => t.id !== editing?.id && t.day===form.day && ((form.startTime < t.endTime && form.endTime > t.startTime)) && (t.teacherId===form.teacherId || t.classroomId===form.classroomId))
     if (conflict) { toast.error('Schedule conflict: teacher or classroom is already booked for this time.'); return }
     const course = courses.find(c=>c.id===form.courseId)
+    const teacher = teachers.find(t=>t.id===form.teacherId)
+    const classroom = classrooms.find(r=>r.id===form.classroomId)
     const payload = { ...form, departmentId: course?.departmentId || form.departmentId, programId: course?.programId || form.programId }
-    if (editing) { update('timetables', editing.id, payload); toast.success('Schedule updated.') }
-    else { add('timetables', { ...payload, id: uid('tt'), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() }); toast.success('Class scheduled.') }
+    
+    if (editing) { 
+      // Check what changed to notify only affected users
+      const oldEntry = editing
+      const teacherChanged = oldEntry.teacherId !== form.teacherId
+      const timeChanged = oldEntry.day !== form.day || oldEntry.startTime !== form.startTime || oldEntry.endTime !== form.endTime
+      const roomChanged = oldEntry.classroomId !== form.classroomId
+      
+      update('timetables', editing.id, payload)
+      toast.success('Schedule updated.')
+      
+      // Notify OLD teacher if teacher changed
+      if (teacherChanged && oldEntry.teacherId !== form.teacherId) {
+        add('notifications', {
+          id: uid('notif'),
+          title: 'Class Assignment Removed',
+          message: `You are no longer assigned to teach ${course?.name || 'this course'}. The class has been reassigned.`,
+          type: 'warning',
+          read: false,
+          userId: oldEntry.teacherId,
+          link: '/timetable',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        })
+      }
+      
+      // Notify NEW teacher if teacher changed
+      if (teacherChanged && teacher) {
+        add('notifications', {
+          id: uid('notif'),
+          title: 'New Class Assigned',
+          message: `You have been assigned to teach ${course?.name || 'a course'} on ${form.day} at ${form.startTime} in ${classroom?.name || 'Room'}`,
+          type: 'success',
+          read: false,
+          userId: form.teacherId,
+          link: '/timetable',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        })
+      }
+      
+      // Notify current teacher if only time/room changed
+      if (!teacherChanged && (timeChanged || roomChanged)) {
+        add('notifications', {
+          id: uid('notif'),
+          title: 'Class Schedule Updated',
+          message: `${course?.name || 'Your class'} schedule has been updated: ${form.day} at ${form.startTime} in ${classroom?.name || 'Room'}`,
+          type: 'info',
+          read: false,
+          userId: form.teacherId,
+          link: '/timetable',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        })
+      }
+      
+      // Notify enrolled students about significant changes
+      if (timeChanged || roomChanged) {
+        const enrolledStudents = enrollments.filter(e => e.courseId === form.courseId && e.status !== 'Withdrawn')
+        enrolledStudents.forEach(enrollment => {
+          add('notifications', {
+            id: uid('notif'),
+            title: 'Class Schedule Changed',
+            message: `${course?.name || 'Your course'} schedule updated: ${form.day} at ${form.startTime} in ${classroom?.name || 'Room'}`,
+            type: 'warning',
+            read: false,
+            userId: enrollment.studentId,
+            link: '/timetable',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          })
+        })
+      }
+    } else { 
+      // Creating new timetable entry
+      add('timetables', { ...payload, id: uid('tt'), createdAt:new Date().toISOString(), updatedAt:new Date().toISOString() })
+      toast.success('Class scheduled.')
+      
+      // Notify teacher about new schedule
+      if (teacher) {
+        add('notifications', {
+          id: uid('notif'),
+          title: 'New Class Scheduled',
+          message: `You have been assigned to teach ${course?.name || 'a course'} on ${form.day} at ${form.startTime} in ${classroom?.name || 'a classroom'}`,
+          type: 'success',
+          read: false,
+          userId: form.teacherId,
+          link: '/timetable',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        })
+      }
+      
+      // Notify enrolled students
+      const enrolledStudents = enrollments.filter(e => e.courseId === form.courseId && e.status !== 'Withdrawn')
+      enrolledStudents.forEach(enrollment => {
+        add('notifications', {
+          id: uid('notif'),
+          title: 'New Class Schedule',
+          message: `${course?.name || 'Your course'} is scheduled for ${form.day} at ${form.startTime} in ${classroom?.name || 'Room'}`,
+          type: 'info',
+          read: false,
+          userId: enrollment.studentId,
+          link: '/timetable',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        })
+      })
+    }
+    
     setOpen(false)
   }
 
@@ -127,7 +237,48 @@ export function TimetablePage() {
           </div>
           <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={()=>setOpen(false)}>Cancel</Button><Button type="submit">{editing?'Save Changes':'Add Schedule'}</Button></div>
         </form></DialogContent></Dialog>
-      <Dialog open={!!confirmId} onOpenChange={(v)=>!v&&setConfirmId(null)}><DialogContent className="max-w-md"><DialogHeader><div><DialogTitle>Delete Schedule</DialogTitle><DialogDescription>Remove this timetable entry.</DialogDescription></div><DialogClose onClose={()=>setConfirmId(null)}/></DialogHeader><div className="flex justify-end gap-2"><Button variant="outline" onClick={()=>setConfirmId(null)}>Cancel</Button><Button variant="destructive" onClick={()=>{if(confirmId){remove('timetables',confirmId);toast.success('Schedule deleted.');setConfirmId(null)}}}>Delete</Button></div></DialogContent></Dialog>
+      <Dialog open={!!confirmId} onOpenChange={(v)=>!v&&setConfirmId(null)}><DialogContent className="max-w-md"><DialogHeader><div><DialogTitle>Delete Schedule</DialogTitle><DialogDescription>Remove this timetable entry.</DialogDescription></div><DialogClose onClose={()=>setConfirmId(null)}/></DialogHeader><div className="flex justify-end gap-2"><Button variant="outline" onClick={()=>setConfirmId(null)}>Cancel</Button><Button variant="destructive" onClick={()=>{
+        if (confirmId) {
+          const entry = timetables.find(t => t.id === confirmId)
+          if (entry) {
+            const course = courses.find(c => c.id === entry.courseId)
+            const classroom = classrooms.find(r => r.id === entry.classroomId)
+            
+            // Notify teacher about cancellation
+            add('notifications', {
+              id: uid('notif'),
+              title: 'Class Cancelled',
+              message: `${course?.name || 'A class'} scheduled for ${entry.day} at ${entry.startTime} has been cancelled.`,
+              type: 'warning',
+              read: false,
+              userId: entry.teacherId,
+              link: '/timetable',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            })
+            
+            // Notify enrolled students about cancellation
+            const enrolledStudents = enrollments.filter(e => e.courseId === entry.courseId && e.status !== 'Withdrawn')
+            enrolledStudents.forEach(enrollment => {
+              add('notifications', {
+                id: uid('notif'),
+                title: 'Class Cancelled',
+                message: `${course?.name || 'Your class'} on ${entry.day} at ${entry.startTime} in ${classroom?.name || 'Room'} has been cancelled.`,
+                type: 'warning',
+                read: false,
+                userId: enrollment.studentId,
+                link: '/timetable',
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+              })
+            })
+          }
+          
+          remove('timetables', confirmId)
+          toast.success('Schedule deleted.')
+          setConfirmId(null)
+        }
+      }}>Delete</Button></div></DialogContent></Dialog>
     </div>
   )
 }

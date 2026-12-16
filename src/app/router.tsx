@@ -28,6 +28,8 @@ import { RegistrarPage } from '@/features/registrar/RegistrarPage'
 import { HRPage } from '@/features/hr/HRPage'
 import { ParentPage } from '@/features/parent/ParentPage'
 import { ChatbotPage } from '@/features/chatbot/ChatbotPage'
+import { MessagingPage } from '@/features/messaging/MessagingPage'
+import { TransportPage } from '@/features/transport/TransportPage'
 
 export const router = createBrowserRouter([
   {
@@ -68,6 +70,8 @@ export const router = createBrowserRouter([
       { path: 'hr', element: <HRPage /> },
       { path: 'parent', element: <ParentPage /> },
       { path: 'chatbot', element: <ChatbotPage /> },
+      { path: 'messaging', element: <MessagingPage /> },
+      { path: 'transport', element: <TransportPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

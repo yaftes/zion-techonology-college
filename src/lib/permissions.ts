@@ -1,6 +1,7 @@
 export const MODULES: { to: string; label: string }[] = [
   { to: '/', label: 'Dashboard' },
   { to: '/chatbot', label: 'AI Assistant' },
+  { to: '/messaging', label: 'Messaging' },
   { to: '/reports', label: 'Financial Reports' },
   { to: '/parent', label: 'My Children' },
   { to: '/announcements', label: 'Announcements' },
@@ -22,6 +23,7 @@ export const MODULES: { to: string; label: string }[] = [
   { to: '/registrar', label: 'Registrar Office' },
   { to: '/finance', label: 'Finance & Payments' },
   { to: '/hr', label: 'HR & Staff' },
+  { to: '/transport', label: 'Transport Management' },
   { to: '/settings', label: 'Settings' },
 ]
 
@@ -40,15 +42,15 @@ export const MANAGED_ROLES = [
 
 export const DEFAULT_ROLE_ACCESS: Record<string, string[]> = {
   'Super Administrator': ['*'],
-  'Institution Administrator': ['/', '/chatbot', '/hr', '/announcements', '/students', '/teachers', '/administrators', '/departments', '/programs', '/courses', '/classrooms', '/settings'],
-  'Academic Administrator': ['/', '/chatbot', '/reports', '/registrar', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
-  'Registrar': ['/', '/chatbot', '/registrar', '/announcements', '/students', '/settings'],
-  'Finance Administrator': ['/', '/chatbot', '/reports', '/announcements', '/students', '/finance', '/settings'],
-  'Department Head': ['/', '/chatbot', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
-  'Librarian': ['/', '/chatbot', '/library', '/announcements'],
-  'Teacher': ['/', '/chatbot', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/lms', '/assignments', '/online-classes'],
-  'Student': ['/', '/chatbot', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library', '/lms', '/assignments', '/online-classes'],
-  'Parent': ['/', '/chatbot', '/parent', '/announcements'],
+  'Institution Administrator': ['/', '/chatbot', '/messaging', '/hr', '/transport', '/announcements', '/students', '/teachers', '/administrators', '/departments', '/programs', '/courses', '/enrollments', '/timetable', '/classrooms', '/settings'],
+  'Academic Administrator': ['/', '/chatbot', '/messaging', '/reports', '/registrar', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
+  'Registrar': ['/', '/chatbot', '/messaging', '/registrar', '/announcements', '/students', '/settings'],
+  'Finance Administrator': ['/', '/chatbot', '/messaging', '/reports', '/announcements', '/students', '/finance', '/settings'],
+  'Department Head': ['/', '/chatbot', '/messaging', '/reports', '/announcements', '/students', '/teachers', '/departments', '/programs', '/courses', '/enrollments', '/attendance', '/exams', '/timetable', '/classrooms', '/library', '/lms', '/assignments', '/online-classes', '/settings'],
+  'Librarian': ['/', '/chatbot', '/messaging', '/library', '/announcements'],
+  'Teacher': ['/', '/chatbot', '/messaging', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/lms', '/assignments', '/online-classes'],
+  'Student': ['/', '/chatbot', '/messaging', '/announcements', '/courses', '/attendance', '/exams', '/timetable', '/library', '/lms', '/assignments', '/online-classes', '/transport'],
+  'Parent': ['/', '/chatbot', '/messaging', '/parent', '/announcements', '/transport'],
 }
 
 export function effectiveAccess(role: string, overrides?: Record<string, string[]>): string[] {
