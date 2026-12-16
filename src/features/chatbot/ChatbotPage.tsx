@@ -28,7 +28,7 @@ export function ChatbotPage() {
     {
       id: '1',
       role: 'assistant',
-      content: "Hello! I'm Zion AI Assistant. I can help you with:\n\n📊 **Student Performance** - Ask about individual student grades, attendance, or progress\n💼 **School Business** - Financial reports, enrollment statistics, revenue analysis\n📚 **Academic Insights** - Course performance, teacher statistics, exam results\n🎓 **General Inquiries** - Any questions about the school operations\n\nWhat would you like to know?",
+      content: "Hello! I'm here to help you with any questions about the school. Feel free to ask me about student performance, financial reports, enrollment numbers, course details, or anything else related to school operations. What would you like to know?",
       timestamp: new Date()
     }
   ])
@@ -96,9 +96,8 @@ export function ChatbotPage() {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {}
-        <div className="lg:col-span-3">
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+        <div className="xl:col-span-4">
           <Card className="h-[calc(100vh-280px)] flex flex-col">
             <CardContent className="flex-1 overflow-y-auto p-6 space-y-4">
               {messages.map((message) => (
@@ -118,12 +117,12 @@ export function ChatbotPage() {
                     )}
                   </div>
                   <div className={`flex-1 space-y-1 ${message.role === 'user' ? 'flex flex-col items-end' : ''}`}>
-                    <div className={`rounded-2xl px-4 py-3 max-w-[80%] ${
+                    <div className={`rounded-2xl px-4 py-3 max-w-[85%] ${
                       message.role === 'assistant'
                         ? 'bg-muted'
                         : 'bg-primary text-primary-foreground'
                     }`}>
-                      <div className="text-sm whitespace-pre-wrap">{message.content}</div>
+                      <div className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</div>
                     </div>
                     <div className="text-xs text-muted-foreground px-2">
                       {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -152,7 +151,6 @@ export function ChatbotPage() {
               <div ref={messagesEndRef} />
             </CardContent>
 
-            {}
             <div className="border-t border-border p-4">
               <div className="flex gap-2">
                 <Input
@@ -174,13 +172,12 @@ export function ChatbotPage() {
           </Card>
         </div>
 
-        {}
-        <div className="space-y-4">
+        <div className="xl:col-span-1 space-y-4">
           <Card>
             <CardContent className="p-4">
               <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-yellow-500" />
-                Suggested Questions
+                Quick Questions
               </h3>
               <div className="space-y-2">
                 {suggestedQuestions.map((q, i) => (
@@ -188,13 +185,13 @@ export function ChatbotPage() {
                     key={i}
                     onClick={() => handleSend(q.text)}
                     disabled={isTyping}
-                    className="w-full text-left p-3 rounded-lg border border-border hover:bg-muted transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full text-left p-3 rounded-lg border border-border hover:bg-muted transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed group"
                   >
                     <div className="flex items-start gap-2">
-                      <q.icon className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <q.icon className="w-4 h-4 text-primary shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
                       <div className="flex-1">
                         <div className="text-xs text-muted-foreground mb-1">{q.category}</div>
-                        <div className="text-foreground">{q.text}</div>
+                        <div className="text-foreground line-clamp-2">{q.text}</div>
                       </div>
                     </div>
                   </button>
@@ -205,15 +202,36 @@ export function ChatbotPage() {
 
           <Card>
             <CardContent className="p-4">
-              <h3 className="text-sm font-semibold mb-2">What I can help with</h3>
+              <h3 className="text-sm font-semibold mb-3">What I Can Help With</h3>
               <ul className="text-xs text-muted-foreground space-y-2">
-                <li>• Student grades and performance</li>
-                <li>• Attendance tracking and analysis</li>
-                <li>• Financial reports and revenue</li>
-                <li>• Enrollment statistics</li>
-                <li>• Course performance metrics</li>
-                <li>• Teacher effectiveness data</li>
-                <li>• General school inquiries</li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary mt-1">•</span>
+                  <span>Student grades and performance analysis</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary mt-1">•</span>
+                  <span>Attendance tracking and reporting</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary mt-1">•</span>
+                  <span>Financial reports and revenue metrics</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary mt-1">•</span>
+                  <span>Enrollment statistics and trends</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary mt-1">•</span>
+                  <span>Course performance and insights</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary mt-1">•</span>
+                  <span>Teacher and department data</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-primary mt-1">•</span>
+                  <span>General school information</span>
+                </li>
               </ul>
             </CardContent>
           </Card>

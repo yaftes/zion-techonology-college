@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video, UserPlus, Briefcase, Baby } from 'lucide-react'
+import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video, UserPlus, Briefcase, Baby, Bot, MessageSquare } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { effectiveAccess } from '@/lib/permissions'
 import { useAppStore } from '@/stores/app.store'
@@ -7,8 +7,10 @@ import { useAppStore } from '@/stores/app.store'
 const groups = [
   { label: 'Overview', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/chatbot', label: 'AI Assistant', icon: Bot },
     { to: '/reports', label: 'Financial Reports', icon: BarChart3 },
     { to: '/announcements', label: 'Announcements', icon: Megaphone },
+    { to: '/messaging', label: 'Messages', icon: MessageSquare },
     { to: '/parent', label: 'My Children', icon: Baby },
   ]},
   { label: 'People', items: [
