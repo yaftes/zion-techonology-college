@@ -151,6 +151,115 @@ export class MessagingService {
     return false
   }
 
+  static canMessageSpecificUser(params: {
+    senderId: string
+    senderRole: UserRole
+    recipientId: string
+    recipientRole: UserRole
+    courses: Array<{ id: string; teacherId?: string }>
+    enrollments: Array<{ studentId: string; courseId: string; status: string }>
+    parents: Array<{ id: string; studentIds: string[] }>
+  }): boolean {
+    const { senderId, senderRole, recipientId, recipientRole, courses, enrollments, parents } = params
+
+    if (senderRole === 'Super Administrator' || senderRole === 'Institution Administrator') {
+      return true
+    }
+
+    if (senderRole === 'Teacher') {
+      if (recipientRole === 'Student') {
+        const teacherStudents = this.getTeacherStudents(senderId, courses, enrollments)
+        return teacherStudents.includes(recipientId)
+      }
+      if (recipientRole === 'Parent') {
+        const teacherParents = this.getTeacherStudentParents(senderId, courses, enrollments, parents)
+        return teacherParents.includes(recipientId)
+      }
+      return false
+    }
+
+    if (senderRole === 'Student') {
+      if (recipientRole === 'Teacher') {
+        const studentTeachers = this.getStudentTeachers(senderId, courses, enrollments)
+        return studentTeachers.includes(recipientId)
+      }
+      return false
+    }
+
+    if (senderRole === 'Parent') {
+      if (recipientRole === 'Teacher') {
+        const parent = parents.find(p => p.id === senderId)
+        if (!parent) return false
+        const parentTeachers = this.getParentChildTeachers(senderId, parent, courses, enrollments)
+        return parentTeachers.includes(recipientId)
+      }
+      return false
+    }
+
+    return false
+  }
+
+  static getAvailableRecipients(params: {
+    userId: string
+    userRole: UserRole
+    students: Array<{ id: string; firstName: string; lastName: string }>
+    teachers: Array<{ id: string; firstName: string; lastName: string }>
+    parents: Array<{ id: string; firstName: string; lastName: string; studentIds: string[] }>
+    courses: Array<{ id: string; teacherId?: string }>
+    enrollments: Array<{ studentId: string; courseId: string; status: string }>
+  }): Array<{ id: string; name: string; role: UserRole }> {
+    const { userId, userRole, students, teachers, parents, courses, enrollments } = params
+
+    if (userRole === 'Super Administrator' || userRole === 'Institution Administrator') {
+      return [
+        ...students.map(s => ({ id: s.id, name: `${s.firstName} ${s.lastName}`, role: 'Student' as UserRole })),
+        ...teachers.map(t => ({ id: t.id, name: `${t.firstName} ${t.lastName}`, role: 'Teacher' as UserRole })),
+        ...parents.map(p => ({ id: p.id, name: `${p.firstName} ${p.lastName}`, role: 'Parent' as UserRole }))
+      ]
+    }
+
+    if (userRole === 'Teacher') {
+      const studentIds = this.getTeacherStudents(userId, courses, enrollments)
+      const parentIds = this.getTeacherStudentParents(userId, courses, enrollments, parents)
+      
+      return [
+        ...students.filter(s => studentIds.includes(s.id)).map(s => ({ 
+          id: s.id, 
+          name: `${s.firstName} ${s.lastName}`, 
+          role: 'Student' as UserRole 
+        })),
+        ...parents.filter(p => parentIds.includes(p.id)).map(p => ({ 
+          id: p.id, 
+          name: `${p.firstName} ${p.lastName}`, 
+          role: 'Parent' as UserRole 
+        }))
+      ]
+    }
+
+    if (userRole === 'Student') {
+      const teacherIds = this.getStudentTeachers(userId, courses, enrollments)
+      return teachers.filter(t => teacherIds.includes(t.id)).map(t => ({ 
+        id: t.id, 
+        name: `${t.firstName} ${t.lastName}`, 
+        role: 'Teacher' as UserRole 
+      }))
+    }
+
+    if (userRole === 'Parent') {
+      const parent = parents.find(p => p.id === userId)
+      if (!parent) return []
+      
+      const teacherIds = this.getParentChildTeachers(userId, parent, courses, enrollments)
+      return teachers.filter(t => teacherIds.includes(t.id)).map(t => ({ 
+        id: t.id, 
+        name: `${t.firstName} ${t.lastName}`, 
+        role: 'Teacher' as UserRole 
+      }))
+    }
+
+    return []
+  }
+
   static findThreadBetween(
     threads: MessageThread[],
     userId1: string,

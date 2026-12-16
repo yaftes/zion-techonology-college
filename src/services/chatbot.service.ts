@@ -40,9 +40,13 @@ export async function getAIChatbotResponse(question: string, userRole: string): 
     return handleGeneralStatistics(store)
   }
 
-  return `I'd be happy to help you with that! I can answer questions about student performance, financial data, enrollment statistics, course information, teacher details, exam results, and department overviews.
+  if (lowerQuestion.includes('library') || lowerQuestion.includes('book')) {
+    return handleLibraryQuery(lowerQuestion, store)
+  }
 
-Could you ask me something more specific? For example, you might ask "How is a particular student performing?" or "What's our total revenue?" or "How many students are enrolled?" I'm here to help with any school-related information you need.`
+  return `I'd be happy to help you with that! I can answer questions about student performance, financial data, enrollment statistics, course information, teacher details, exam results, department overviews, and library information.
+
+Could you ask me something more specific? For example, you might ask "How is a particular student performing?" or "What's our total revenue?" or "How many students are enrolled?" or "How many books are in the library?" I'm here to help with any school-related information you need.`
 }
 
 function handleStudentPerformanceQuery(question: string, store: any): string {
@@ -136,6 +140,21 @@ function handleFinancialQuery(question: string, store: any): string {
   const { payments, invoices, students } = store
 
   const totalRevenue = payments.reduce((sum: number, p: any) => sum + (p.amount || 0), 0)
+  
+  if (!invoices || invoices.length === 0) {
+    const thisMonth = new Date().getMonth()
+    const thisYear = new Date().getFullYear()
+    const monthlyPayments = payments.filter((p: any) => {
+      const pDate = new Date(p.paymentDate)
+      return pDate.getMonth() === thisMonth && pDate.getFullYear() === thisYear
+    })
+    const monthlyRevenue = monthlyPayments.reduce((sum: number, p: any) => sum + (p.amount || 0), 0)
+    
+    return `Here's our financial overview: We've collected ${totalRevenue.toLocaleString()} ETB in total revenue, with ${monthlyRevenue.toLocaleString()} ETB coming in this month from ${payments.length} payments.
+
+The school has ${students.length} students enrolled. The invoice system is not yet configured, but we're tracking ${payments.length} direct payments successfully.`
+  }
+  
   const totalOutstanding = invoices.reduce((sum: number, inv: any) => 
     sum + (inv.status !== 'Paid' ? (inv.netAmount - (inv.paidAmount || 0)) : 0), 0
   )
@@ -287,4 +306,46 @@ function handleGeneralStatistics(store: any): string {
 On the financial side, we've collected ${totalRevenue.toLocaleString()} ETB in total revenue, averaging ${avgPerStudent} ETB per student. Each teacher is handling about ${coursesPerTeacher} courses, and students are enrolling in an average of ${avgEnrollments} courses each.
 
 Overall, these numbers indicate ${institutionStatus} with solid academic and financial performance.`
+}
+
+
+function handleLibraryQuery(question: string, store: any): string {
+  const { books, borrowRecords } = store
+
+  if (!books || books.length === 0) {
+    return `The library system is currently being set up. No books have been added to the catalog yet. Please check with the librarian for more information.`
+  }
+
+  const totalBooks = books.length
+  const borrowedCount = borrowRecords.filter((r: any) => r.status === 'Borrowed').length
+  const availableCount = totalBooks - borrowedCount
+  const overdueCount = borrowRecords.filter((r: any) => r.status === 'Overdue').length
+
+  if (question.includes('available') || question.includes('can borrow')) {
+    return `Our library currently has ${availableCount} books available for borrowing out of ${totalBooks} total books. ${borrowedCount} books are currently borrowed and ${overdueCount} are overdue.`
+  }
+
+  if (question.includes('overdue')) {
+    if (overdueCount === 0) {
+      return `Good news! There are currently no overdue books. All ${borrowedCount} borrowed books are within their return period.`
+    }
+    return `There are ${overdueCount} overdue books that need to be returned. Out of ${borrowRecords.length} total borrow records, ${borrowedCount} are currently borrowed.`
+  }
+
+  const booksByCategory = books.reduce((acc: any, book: any) => {
+    acc[book.category] = (acc[book.category] || 0) + 1
+    return acc
+  }, {})
+
+  const categories = Object.entries(booksByCategory)
+    .sort((a: any, b: any) => b[1] - a[1])
+    .slice(0, 5)
+    .map((entry: any) => `${entry[0]} (${entry[1]} books)`)
+    .join(', ')
+
+  return `Our library has ${totalBooks} books in the collection. Currently, ${borrowedCount} books are borrowed and ${availableCount} are available for borrowing.
+
+The main categories are: ${categories}.
+
+${overdueCount > 0 ? `Please note: ${overdueCount} books are overdue and need to be returned.` : 'All borrowed books are within their return period.'}`
 }
