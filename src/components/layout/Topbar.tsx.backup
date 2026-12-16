@@ -1,0 +1,413 @@
+import { Bell, Moon, Sun, Search, Menu, LogOut, User, Settings as SettingsIcon, Mail, Phone, IdCard, Calendar, Shield, Briefcase, Bus } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useAppStore } from '@/stores/app.store'
+import { Input } from '@/components/ui/input'
+import { useState, useMemo } from 'react'
+
+export function Topbar({ onMenu }: { onMenu?: () => void }) {
+  const settings = useAppStore(s => s.settings)
+  const updateSettings = useAppStore(s => s.updateSettings)
+  const logout = useAppStore(s => s.logout)
+  const allNotifications = useAppStore(s => s.notifications)
+  const markAll = useAppStore(s => s.markAllNotificationsRead)
+  const markOne = useAppStore(s => s.markNotificationRead)
+  const students = useAppStore(s => s.students)
+  const teachers = useAppStore(s => s.teachers)
+  const admins = useAppStore(s => s.admins)
+  const parents = useAppStore(s => s.parents)
+  const drivers = useAppStore(s => s.drivers)
+  const courses = useAppStore(s => s.courses)
+  const enrollments = useAppStore(s => s.enrollments)
+  const books = useAppStore(s => s.books)
+  const admissions = useAppStore(s => s.admissions)
+  const invoices = useAppStore(s => s.invoices)
+  const [q, setQ] = useState('')
+  const [openNotif, setOpenNotif] = useState(false)
+  const [openSearch, setOpenSearch] = useState(false)
+  const [openProfile, setOpenProfile] = useState(false)
+  const navigate = useNavigate()
+  const location = useLocation()
+  const session = settings.currentSession
+
+  // Get current user details based on role
+  const currentUserDetails = useMemo(() => {
+    if (!session) return null
+    
+    switch (session.role) {
+      case 'Student': {
+        const student = students.find(s => s.id === session.userId)
+        return student ? {
+          name: `${student.firstName} ${student.lastName}`,
+          id: student.studentId,
+          email: student.email,
+          phone: student.phone,
+          role: 'Student',
+          additionalInfo: student.programId ? `Program ID: ${student.programId}` : 'Student',
+          profileLink: '/finance'
+        } : null
+      }
+      case 'Teacher': {
+        const teacher = teachers.find(t => t.id === session.userId)
+        return teacher ? {
+          name: `${teacher.firstName} ${teacher.lastName}`,
+          id: teacher.teacherId,
+          email: teacher.email,
+          phone: teacher.phone,
+          role: 'Teacher',
+          additionalInfo: `Specialization: ${teacher.specialization}`,
+          profileLink: '/teachers'
+        } : null
+      }
+      case 'Parent': {
+        const parent = parents.find(p => p.id === session.userId)
+        return parent ? {
+          name: parent.fullName,
+          id: parent.parentId,
+          email: parent.email,
+          phone: parent.phone,
+          role: 'Parent',
+          additionalInfo: `Relationship: ${parent.relationship}`,
+          profileLink: '/parent'
+        } : null
+      }
+      default: {
+        // Admin roles and others
+        const admin = admins.find(a => a.id === session.userId)
+        const driver = drivers.find(d => d.id === session.userId)
+        
+        if (driver) {
+          return {
+            name: driver.fullName,
+            id: driver.driverId,
+            email: driver.email,
+            phone: driver.phone,
+            role: session.role,
+            additionalInfo: `License: ${driver.licenseNumber}`,
+            profileLink: '/transport'
+          }
+        }
+        
+        return admin ? {
+          name: admin.fullName,
+          id: admin.adminId,
+          email: admin.email,
+          phone: admin.phone,
+          role: session.role,
+          additionalInfo: `Position: ${admin.position}`,
+          profileLink: '/settings'
+        } : {
+          name: session.name,
+          id: 'ADMIN-001',
+          email: 'admin@ziontechcollege.edu',
+          phone: '+251-11-234-5678',
+          role: session.role,
+          additionalInfo: 'System Administrator',
+          profileLink: '/settings'
+        }
+      }
+    }
+  }, [session, students, teachers, admins, parents, drivers])
+
+  // Role-specific search placeholders
+  const searchPlaceholder = useMemo(() => {
+    if (!session) return 'Search...'
+    
+    switch (session.role) {
+      case 'Student':
+        return 'Search courses, teachers, materials...'
+      case 'Teacher':
+        return 'Search students, courses, assignments...'
+      case 'Parent':
+        return 'Search teachers, announcements...'
+      case 'Librarian':
+        return 'Search books, students, borrow records...'
+      case 'Registrar':
+        return 'Search students, applications, enrollments...'
+      case 'Finance Administrator':
+        return 'Search students, invoices, payments...'
+      case 'Super Administrator':
+        return 'Search students, teachers, courses, anything...'
+      default:
+        return 'Search students, teachers, courses...'
+    }
+  }, [session?.role])
+
+  // Filter notifications by current user or show all if no userId (global notifications)
+  const notifications = useMemo(() => {
+    if (!session) return allNotifications
+    return allNotifications.filter(n => !n.userId || n.userId === session.userId).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+  }, [allNotifications, session])
+  
+  const unread = notifications.filter(n => !n.read).length
+
+  // Role-specific search results
+  const results = useMemo(() => {
+    const term = q.trim().toLowerCase()
+    if (!term || !session) return []
+    
+    const role = session.role
+    let results: Array<{ label: string; sub: string; to: string }> = []
+    
+    switch (role) {
+      case 'Student': {
+        // Students can search: their courses, their teachers, announcements
+        const enrollments = useAppStore.getState().enrollments || []
+        const myEnrollments = enrollments.filter(e => e.studentId === session.userId)
+        const myCourseIds = myEnrollments.map(e => e.courseId)
+        
+        // Search my courses
+        const c = courses.filter(x => myCourseIds.includes(x.id) && `${x.name} ${x.code}`.toLowerCase().includes(term)).slice(0,4).map(x => ({ label: x.name, sub: x.code, to: `/courses` }))
+        
+        // Search teachers who teach my courses
+        const myTeacherIds = courses.filter(c => myCourseIds.includes(c.id)).map(c => c.teacherId)
+        const t = teachers.filter(x => myTeacherIds.includes(x.id) && `${x.firstName} ${x.lastName} ${x.teacherId}`.toLowerCase().includes(term)).slice(0,3).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: x.teacherId, to: `/teachers` }))
+        
+        results = [...c, ...t]
+        break
+      }
+      
+      case 'Teacher': {
+        // Teachers can search: students in their courses, their courses, assignments
+        const myCourses = courses.filter(c => c.teacherId === session.userId)
+        const myCourseIds = myCourses.map(c => c.id)
+        const enrollments = useAppStore.getState().enrollments || []
+        const myStudentIds = enrollments.filter(e => myCourseIds.includes(e.courseId)).map(e => e.studentId)
+        
+        // Search my students
+        const s = students.filter(x => myStudentIds.includes(x.id) && `${x.firstName} ${x.lastName} ${x.studentId}`.toLowerCase().includes(term)).slice(0,5).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: x.studentId, to: `/students/${x.id}` }))
+        
+        // Search my courses
+        const c = myCourses.filter(x => `${x.name} ${x.code}`.toLowerCase().includes(term)).slice(0,3).map(x => ({ label: x.name, sub: x.code, to: `/courses` }))
+        
+        results = [...s, ...c]
+        break
+      }
+      
+      case 'Parent': {
+        // Parents can search: their children, their children's teachers
+        const parent = parents.find(p => p.id === session.userId)
+        const myChildrenIds = parent?.studentIds || []
+        const myChildren = students.filter(s => myChildrenIds.includes(s.id))
+        
+        // Search my children
+        const kids = myChildren.filter(x => `${x.firstName} ${x.lastName} ${x.studentId}`.toLowerCase().includes(term)).slice(0,3).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: 'My Child', to: `/parent` }))
+        
+        // Search my children's teachers
+        const enrollments = useAppStore.getState().enrollments || []
+        const childrenCourseIds = enrollments.filter(e => myChildrenIds.includes(e.studentId)).map(e => e.courseId)
+        const teacherIds = courses.filter(c => childrenCourseIds.includes(c.id)).map(c => c.teacherId)
+        const t = teachers.filter(x => teacherIds.includes(x.id) && `${x.firstName} ${x.lastName}`.toLowerCase().includes(term)).slice(0,4).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: 'Teacher', to: `/teachers` }))
+        
+        results = [...kids, ...t]
+        break
+      }
+      
+      case 'Librarian': {
+        // Librarians can search: books, students (for borrowing)
+        const books = useAppStore.getState().books || []
+        const b = books.filter(x => `${x.title} ${x.author} ${x.isbn}`.toLowerCase().includes(term)).slice(0,4).map(x => ({ label: x.title, sub: x.author, to: `/library` }))
+        const s = students.filter(x => `${x.firstName} ${x.lastName} ${x.studentId}`.toLowerCase().includes(term)).slice(0,3).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: x.studentId, to: `/students/${x.id}` }))
+        
+        results = [...b, ...s]
+        break
+      }
+      
+      case 'Registrar': {
+        // Registrars can search: students, applications, enrollments
+        const s = students.filter(x => `${x.firstName} ${x.lastName} ${x.studentId}`.toLowerCase().includes(term)).slice(0,5).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: x.studentId, to: `/students/${x.id}` }))
+        const admissions = useAppStore.getState().admissions || []
+        const apps = admissions.filter(x => `${x.firstName} ${x.lastName}`.toLowerCase().includes(term)).slice(0,3).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: 'Application', to: `/registrar` }))
+        
+        results = [...s, ...apps]
+        break
+      }
+      
+      case 'Finance Administrator': {
+        // Finance can search: students, invoices, payments
+        const s = students.filter(x => `${x.firstName} ${x.lastName} ${x.studentId}`.toLowerCase().includes(term)).slice(0,5).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: x.studentId, to: `/students/${x.id}` }))
+        const invoices = useAppStore.getState().invoices || []
+        const inv = invoices.filter(x => x.invoiceId.toLowerCase().includes(term)).slice(0,3).map(x => ({ label: x.invoiceId, sub: `${x.totalAmount} ETB`, to: `/finance` }))
+        
+        results = [...s, ...inv]
+        break
+      }
+      
+      case 'Super Administrator':
+      case 'Academic Administrator':
+      case 'Department Head':
+      default: {
+        // Admins can search: everything
+        const s = students.filter(x => `${x.firstName} ${x.lastName} ${x.studentId}`.toLowerCase().includes(term)).slice(0,4).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: x.studentId, to: `/students/${x.id}` }))
+        const t = teachers.filter(x => `${x.firstName} ${x.lastName} ${x.teacherId}`.toLowerCase().includes(term)).slice(0,3).map(x => ({ label: `${x.firstName} ${x.lastName}`, sub: x.teacherId, to: `/teachers/${x.id}` }))
+        const c = courses.filter(x => `${x.name} ${x.code}`.toLowerCase().includes(term)).slice(0,2).map(x => ({ label: x.name, sub: x.code, to: `/courses` }))
+        
+        results = [...s, ...t, ...c]
+        break
+      }
+    }
+    
+    return results.slice(0, 8)
+  }, [q, session, students, teachers, courses, parents])
+
+  const crumbs = useMemo(() => {
+    const parts = location.pathname.split('/').filter(Boolean)
+    if (parts.length === 0) return ['Dashboard']
+    return parts.map(p => p.replace(/-/g,' ').replace(/\b\w/g, c => c.toUpperCase()))
+  }, [location.pathname])
+
+  const getRoleIcon = (role: string) => {
+    switch (role) {
+      case 'Student': return User
+      case 'Teacher': return Briefcase
+      case 'Parent': return User
+      case 'Driver': return Bus
+      default: return Shield
+    }
+  }
+
+  return (
+    <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/90 px-4 backdrop-blur md:px-6">
+      <div className="flex items-center gap-3">
+        <button className="md:hidden rounded-md p-2 hover:bg-muted" onClick={onMenu}><Menu size={18} /></button>
+        <div className="hidden sm:block text-sm text-muted-foreground">
+          {crumbs.map((c, i) => <span key={i}>{i>0 && <span className="mx-2 text-slate-300">/</span>}<span className={i===crumbs.length-1?'text-foreground font-medium':''}>{c}</span></span>)}
+        </div>
+      </div>
+      <div className="flex items-center gap-2 md:gap-3">
+        <div className="relative hidden md:block w-72">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input 
+            value={q} 
+            onChange={e => { setQ(e.target.value); setOpenSearch(true) }} 
+            onFocus={() => setOpenSearch(true)} 
+            onBlur={() => setTimeout(()=>setOpenSearch(false), 150)} 
+            placeholder={searchPlaceholder}
+            className="pl-9 h-9 bg-muted/40" 
+          />
+          {openSearch && results.length > 0 && (
+            <div className="absolute top-full mt-1 w-full rounded-lg border border-border bg-card shadow-lg p-1">
+              {results.map((r, i) => (
+                <button key={i} onMouseDown={() => { navigate(r.to); setQ(''); }} className="flex w-full items-center justify-between rounded-md px-3 py-2 text-left hover:bg-muted">
+                  <span className="text-sm text-foreground">{r.label}</span>
+                  <span className="text-xs text-muted-foreground">{r.sub}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="hidden lg:flex items-center rounded-md border border-border bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground mr-2">AY</span>{settings.academicYear} · {settings.semester}
+        </div>
+        <button onClick={() => updateSettings({ appearance: { ...settings.appearance, theme: settings.appearance.theme === 'dark' ? 'light' : 'dark' } })} className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground">
+          {settings.appearance.theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+        </button>
+        <div className="relative">
+          <button onClick={() => setOpenNotif(v=>!v)} className="relative rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground">
+            <Bell size={18} />
+            {unread > 0 && <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">{unread}</span>}
+          </button>
+          {openNotif && (
+            <div className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-border bg-card shadow-xl">
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <span className="text-sm font-semibold">Notifications</span>
+                <button onClick={markAll} className="text-xs text-blue-600 hover:underline">Mark all read</button>
+              </div>
+              <div className="max-h-80 overflow-auto">
+                {notifications.slice(0,6).map(n => (
+                  <button key={n.id} onClick={() => { markOne(n.id); if(n.link) navigate(n.link); setOpenNotif(false) }} className={`flex w-full flex-col gap-0.5 px-4 py-3 text-left hover:bg-muted/60 border-b border-border/60 last:border-0 ${!n.read ? 'bg-blue-50/40 dark:bg-blue-950/10' : ''}`}>
+                    <span className="text-sm font-medium text-foreground">{n.title}</span>
+                    <span className="text-xs text-muted-foreground line-clamp-2">{n.message}</span>
+                  </button>
+                ))}
+                {notifications.length === 0 && <div className="p-6 text-center text-sm text-muted-foreground">No notifications</div>}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="relative ml-1 flex items-center gap-3 border-l border-border pl-3">
+          <div className="hidden text-right sm:block">
+            <div className="text-sm font-medium text-foreground">{currentUserDetails?.name || session?.name || 'Zion Admin'}</div>
+            <div className="text-xs text-muted-foreground">{currentUserDetails?.role || session?.role || 'Administrator'}</div>
+          </div>
+          <button
+            onClick={() => setOpenProfile(v => !v)}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold hover:ring-2 hover:ring-primary/20 transition-all"
+          >
+            {session ? session.name.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase() : 'ZA'}
+          </button>
+          
+          {/* Profile Dropdown */}
+          {openProfile && currentUserDetails && (
+            <div className="absolute right-0 top-full mt-2 w-80 rounded-xl border border-border bg-card shadow-xl">
+              {/* Profile Header */}
+              <div className="bg-gradient-to-br from-primary/10 to-primary/5 px-4 py-6 border-b border-border">
+                <div className="flex items-start gap-4">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary text-primary-foreground text-xl font-bold shadow-lg">
+                    {currentUserDetails.name.split(' ').map(n => n[0]).join('').slice(0,2).toUpperCase()}
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="text-base font-semibold text-foreground">{currentUserDetails.name}</h3>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      {(() => {
+                        const Icon = getRoleIcon(currentUserDetails.role)
+                        return <Icon size={12} className="text-muted-foreground" />
+                      })()}
+                      <span className="text-xs text-muted-foreground">{currentUserDetails.role}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <IdCard size={12} className="text-muted-foreground" />
+                      <span className="text-xs font-mono text-muted-foreground">{currentUserDetails.id}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Profile Details */}
+              <div className="px-4 py-3 space-y-2 border-b border-border">
+                <div className="flex items-center gap-2 text-sm">
+                  <Mail size={14} className="text-muted-foreground" />
+                  <span className="text-foreground">{currentUserDetails.email}</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm">
+                  <Phone size={14} className="text-muted-foreground" />
+                  <span className="text-foreground">{currentUserDetails.phone}</span>
+                </div>
+                {currentUserDetails.additionalInfo && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Briefcase size={14} className="text-muted-foreground" />
+                    <span className="text-muted-foreground text-xs">{currentUserDetails.additionalInfo}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Quick Actions */}
+              <div className="p-2">
+                <button
+                  onClick={() => { navigate(currentUserDetails.profileLink); setOpenProfile(false) }}
+                  className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left hover:bg-muted transition-colors"
+                >
+                  <User size={16} className="text-muted-foreground" />
+                  <span className="text-foreground">View Profile</span>
+                </button>
+                <button
+                  onClick={() => { navigate('/settings'); setOpenProfile(false) }}
+                  className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left hover:bg-muted transition-colors"
+                >
+                  <SettingsIcon size={16} className="text-muted-foreground" />
+                  <span className="text-foreground">Settings</span>
+                </button>
+                <button
+                  onClick={() => { logout(); navigate('/login'); setOpenProfile(false) }}
+                  className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-left hover:bg-red-50 dark:hover:bg-red-950/20 text-red-600 transition-colors"
+                >
+                  <LogOut size={16} />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  )
+}
