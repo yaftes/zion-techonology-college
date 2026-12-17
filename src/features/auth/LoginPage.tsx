@@ -9,7 +9,7 @@ import { Eye, EyeOff } from 'lucide-react'
 import type { CurrentSession } from '@/types'
 
 export function LoginPage() {
-  const { admins, teachers, students, parents, settings, login } = useAppStore()
+  const { admins, teachers, students, parents, settings, login, resetDemo } = useAppStore()
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -19,6 +19,14 @@ export function LoginPage() {
 
   if (settings.currentSession) {
     return <Navigate to="/" replace />
+  }
+
+  const handleResetDemo = () => {
+    if (confirm('This will reset all data to demo values. Continue?')) {
+      resetDemo()
+      toast.success('Demo data has been reset. You can now login.')
+      window.location.reload()
+    }
   }
 
   const handleLogin = (e: React.FormEvent) => {
@@ -149,6 +157,19 @@ const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.passwo
               {loading ? 'Signing in...' : 'Sign In'}
             </Button>
           </form>
+
+          {admins.length === 0 && (
+            <div className="mt-4">
+              <Button 
+                type="button"
+                variant="outline" 
+                className="w-full border-orange-500 text-orange-600 hover:bg-orange-50"
+                onClick={handleResetDemo}
+              >
+                ⚠️ Reset Demo Data (No users found)
+              </Button>
+            </div>
+          )}
 
           <div className="mt-6 rounded-lg bg-muted/40 p-4 text-xs text-muted-foreground space-y-2">
             <p className="font-medium text-foreground">Demo Credentials</p>
