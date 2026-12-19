@@ -16,6 +16,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [loginFailed, setLoginFailed] = useState(false)
 
   if (settings.currentSession) {
     return <Navigate to="/" replace />
@@ -103,6 +104,7 @@ const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.passwo
     }
 
     toast.error('Invalid email or password.')
+    setLoginFailed(true)
     setLoading(false)
   }
 
@@ -158,7 +160,7 @@ const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.passwo
             </Button>
           </form>
 
-          {admins.length === 0 && (
+          {(admins.length === 0 || loginFailed) && (
             <div className="mt-4">
               <Button 
                 type="button"
@@ -166,7 +168,7 @@ const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.passwo
                 className="w-full border-orange-500 text-orange-600 hover:bg-orange-50"
                 onClick={handleResetDemo}
               >
-                ⚠️ Reset Demo Data (No users found)
+                ⚠️ Reset Demo Data
               </Button>
             </div>
           )}
