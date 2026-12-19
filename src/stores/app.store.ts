@@ -37,6 +37,18 @@ interface AppStore extends AppData {
 
 const nowIso = () => new Date().toISOString()
 
+const DEFAULT_PASSWORDS = { admins: 'admin123', teachers: 'teacher123', students: 'student123', parents: 'parent123' } as const
+
+// Data saved before sign-in existed has accounts without passwords, which can never log in.
+// Only fills in missing passwords; ones that are already set are left alone.
+function backfillPasswords(data: AppData) {
+  for (const key of Object.keys(DEFAULT_PASSWORDS) as (keyof typeof DEFAULT_PASSWORDS)[]) {
+    for (const account of data[key] ?? []) {
+      if (!account.password) account.password = DEFAULT_PASSWORDS[key]
+    }
+  }
+}
+
 export const useAppStore = create<AppStore>((set, get) => ({
   ...createSeedData(),
   initialized: false,
@@ -76,6 +88,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       if (!Array.isArray(existing.discounts)) existing.discounts = []
       if (!Array.isArray(existing.invoices)) existing.invoices = []
       if (!Array.isArray(existing.installmentPlans)) existing.installmentPlans = []
+      backfillPasswords(existing)
       const merged = {
         ...seeded,
         ...existing,
@@ -163,6 +176,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   },
   importData: (json: string) => {
     const data = storageService.import(json)
+    backfillPasswords(data)
+    storageService.save(data)
     set({ ...data, initialized: true })
   },
   markAllNotificationsRead: () => {

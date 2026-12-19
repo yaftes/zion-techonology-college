@@ -108,7 +108,7 @@ After cloning and running the project, the system automatically initializes with
 If you see this error after cloning, it means the demo data didn't initialize properly.
 
 **Solution 1: Use the Reset Button**
-- Look for the **"⚠️ Reset Demo Data"** button on the login page
+- After a failed login, a **"⚠️ Reset Demo Data"** button appears on the login page
 - Click it to reinitialize all demo data
 
 **Solution 2: Clear Browser Storage**

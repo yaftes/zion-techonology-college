@@ -16,6 +16,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [loginFailed, setLoginFailed] = useState(false)
 
   if (settings.currentSession) {
     return <Navigate to="/" replace />
@@ -109,6 +110,7 @@ const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.passwo
     }
 
     toast.error('Invalid email or password.')
+    setLoginFailed(true)
     setLoading(false)
   }
 
