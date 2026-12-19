@@ -1,10 +1,13 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video, UserPlus, Briefcase, Baby, Bot, MessageSquare, Bus } from 'lucide-react'
+import { LayoutDashboard, Users, GraduationCap, Shield, Building2, BookOpen, LibraryBig, DoorOpen, ClipboardCheck, CalendarCheck, FileSpreadsheet, CalendarDays, Wallet, BarChart3, Megaphone, Settings, ChevronLeft, ChevronRight, BookMarked, ClipboardList, Video, UserPlus, Briefcase, Baby, Bot, MessageSquare, Bus, Cloud, CreditCard } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { effectiveAccess } from '@/lib/permissions'
 import { useAppStore } from '@/stores/app.store'
 
 const groups = [
+  { label: 'Platform', items: [
+    { to: '/platform', label: 'Platform Management', icon: Cloud },
+  ]},
   { label: 'Overview', items: [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/chatbot', label: 'AI Assistant', icon: Bot },
@@ -37,6 +40,7 @@ const groups = [
   { label: 'Operations', items: [
     { to: '/registrar', label: 'Registrar Office', icon: UserPlus },
     { to: '/finance', label: 'Finance & Payments', icon: Wallet },
+    { to: '/payments', label: 'My Payments', icon: CreditCard },
     { to: '/hr', label: 'HR & Staff', icon: Briefcase },
     { to: '/transport', label: 'Transport', icon: Bus },
     { to: '/settings', label: 'Settings', icon: Settings },

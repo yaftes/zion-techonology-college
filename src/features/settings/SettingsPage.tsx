@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useMemo } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -10,18 +10,118 @@ import { Select } from '@/components/ui/select'
 import { downloadJSON } from '@/lib/utils'
 import { useNavigate } from 'react-router-dom'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from '@/components/ui/dialog'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, Shield, Search, CheckCircle, XCircle, User } from 'lucide-react'
+import { MODULES, DEFAULT_ROLE_ACCESS } from '@/lib/permissions'
+import type { Student, Teacher, Administrator, Parent, Staff } from '@/types'
+
+type UserWithRole = {
+  id: string
+  name: string
+  email: string
+  role: string
+  type: 'student' | 'teacher' | 'admin' | 'parent' | 'staff'
+}
 
 export function SettingsPage() {
   const navigate = useNavigate()
-  const { settings, updateSettings, resetDemo, clearAll, importData, students, teachers, admins, parents } = useAppStore()
+  const { settings, updateSettings, resetDemo, clearAll, importData, students, teachers, admins, parents, staff } = useAppStore()
   const [form, setForm] = useState(settings)
   const [confirm, setConfirm] = useState<'reset'|'clear'|null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [pwForm, setPwForm] = useState({ current: '', next: '', confirm: '' })
+  
+ 
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedUser, setSelectedUser] = useState<UserWithRole | null>(null)
+  const [permDialogOpen, setPermDialogOpen] = useState(false)
+  const [userModules, setUserModules] = useState<string[]>([])
 
   const session = settings.currentSession
   const role = session?.role || ''
+  const isSuperAdmin = role === 'Super Administrator'
+
+ 
+  const allUsers = useMemo<UserWithRole[]>(() => {
+    const users: UserWithRole[] = []
+    students.forEach((s: Student) => {
+      users.push({ id: s.id, name: `${s.firstName} ${s.middleName} ${s.lastName}`, email: s.email, role: 'Student', type: 'student' })
+    })
+    teachers.forEach((t: Teacher) => {
+      users.push({ id: t.id, name: `${t.firstName} ${t.middleName} ${t.lastName}`, email: t.email, role: 'Teacher', type: 'teacher' })
+    })
+    admins.forEach((a: Administrator) => {
+      users.push({ id: a.id, name: a.fullName, email: a.email, role: a.role, type: 'admin' })
+    })
+    parents.forEach((p: Parent) => {
+      users.push({ id: p.id, name: p.fullName, email: p.email, role: 'Parent', type: 'parent' })
+    })
+    staff.forEach((s: Staff) => {
+      users.push({ id: s.id, name: s.fullName, email: s.email, role: s.role, type: 'staff' })
+    })
+    return users.sort((a, b) => a.name.localeCompare(b.name))
+  }, [students, teachers, admins, parents, staff])
+
+  const filteredUsers = useMemo(() => {
+    if (!searchTerm) return allUsers
+    const term = searchTerm.toLowerCase()
+    return allUsers.filter(u => 
+      u.name.toLowerCase().includes(term) ||
+      u.email.toLowerCase().includes(term) ||
+      u.role.toLowerCase().includes(term)
+    )
+  }, [allUsers, searchTerm])
+
+  const getUserPermissions = (userId: string): string[] => {
+    return settings.permissions?.[userId] || []
+  }
+
+  const hasCustomPermissions = (userId: string) => {
+    return settings.permissions?.[userId] !== undefined
+  }
+
+  const openPermDialog = (user: UserWithRole) => {
+    setSelectedUser(user)
+    const customPerms = settings.permissions?.[user.id]
+    
+    // If user has custom permissions, use those
+    if (customPerms) {
+      setUserModules(customPerms)
+    } else {
+      // Otherwise, load their default role permissions from DEFAULT_ROLE_ACCESS
+      const defaultPerms = DEFAULT_ROLE_ACCESS[user.role] || []
+      setUserModules(defaultPerms)
+    }
+    
+    setPermDialogOpen(true)
+  }
+
+  const toggleModule = (modulePath: string) => {
+    if (userModules.includes(modulePath)) {
+      setUserModules(userModules.filter(m => m !== modulePath))
+    } else {
+      setUserModules([...userModules, modulePath])
+    }
+  }
+
+  const selectAllModules = () => setUserModules(MODULES.map(m => m.to))
+  const clearAllModules = () => setUserModules([])
+
+  const savePermissions = () => {
+    if (!selectedUser) return
+    const newPermissions = { ...(settings.permissions || {}), [selectedUser.id]: userModules }
+    updateSettings({ permissions: newPermissions })
+    toast.success(`Permissions updated for ${selectedUser.name}`)
+    setPermDialogOpen(false)
+  }
+
+  const resetToDefault = () => {
+    if (!selectedUser) return
+    const newPermissions = { ...(settings.permissions || {}) }
+    delete newPermissions[selectedUser.id]
+    updateSettings({ permissions: newPermissions })
+    toast.success(`Permissions reset to default for ${selectedUser.name}`)
+    setPermDialogOpen(false)
+  }
 
   const resolveUser = () => {
     if (!session) return null
@@ -142,6 +242,129 @@ export function SettingsPage() {
           </CardContent>
         </Card>
 
+        {role === 'Super Administrator' && (
+          <Card className="xl:col-span-2">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Shield size={18} />
+                User Permissions Management
+              </CardTitle>
+              <CardDescription>
+                Manage individual access control for every user. Override default role permissions.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Stats */}
+              <div className="grid gap-4 sm:grid-cols-4">
+                <div className="p-4 rounded-lg border border-border bg-muted/20">
+                  <p className="text-sm text-muted-foreground">Total Users</p>
+                  <p className="text-2xl font-bold">{allUsers.length}</p>
+                </div>
+                <div className="p-4 rounded-lg border border-border bg-muted/20">
+                  <p className="text-sm text-muted-foreground">Custom Permissions</p>
+                  <p className="text-2xl font-bold text-green-600">
+                    {Object.keys(settings.permissions || {}).length}
+                  </p>
+                </div>
+                <div className="p-4 rounded-lg border border-border bg-muted/20">
+                  <p className="text-sm text-muted-foreground">Administrators</p>
+                  <p className="text-2xl font-bold">{admins.length}</p>
+                </div>
+                <div className="p-4 rounded-lg border border-border bg-muted/20">
+                  <p className="text-sm text-muted-foreground">Students</p>
+                  <p className="text-2xl font-bold">{students.length}</p>
+                </div>
+              </div>
+
+              {/* Search */}
+              <div className="flex items-center gap-2 p-3 rounded-lg border border-border bg-background">
+                <Search className="text-gray-400" size={20} />
+                <Input
+                  placeholder="Search by name, email, or role..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="flex-1 border-0 focus-visible:ring-0"
+                />
+              </div>
+
+              {/* Users List */}
+              <div className="rounded-lg border border-border max-h-[500px] overflow-y-auto">
+                {filteredUsers.length === 0 ? (
+                  <div className="py-12 text-center text-muted-foreground">
+                    <User size={48} className="mx-auto mb-3 opacity-50" />
+                    <p>No users found</p>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {filteredUsers.slice(0, 50).map((user) => {
+                      const hasCustom = hasCustomPermissions(user.id)
+                      const permCount = getUserPermissions(user.id).length
+
+                      return (
+                        <div
+                          key={user.id}
+                          className="p-4 flex items-center justify-between hover:bg-muted/50 transition-colors"
+                        >
+                          <div className="flex-1 flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm">
+                              {user.name.charAt(0)}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-medium text-gray-900 dark:text-white truncate">{user.name}</p>
+                              <p className="text-sm text-muted-foreground truncate">{user.email}</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-4">
+                            <div className="text-right">
+                              <p className="text-sm font-medium text-gray-900 dark:text-white">{user.role}</p>
+                              {hasCustom ? (
+                                <p className="text-xs text-green-600 dark:text-green-400">
+                                  Custom ({permCount} pages)
+                                </p>
+                              ) : (
+                                <p className="text-xs text-muted-foreground">Default</p>
+                              )}
+                            </div>
+
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => openPermDialog(user)}
+                            >
+                              <Shield size={16} />
+                              Manage
+                            </Button>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+              {filteredUsers.length > 50 && (
+                <p className="text-sm text-muted-foreground text-center">
+                  Showing first 50 users. Use search to find more.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {!isSuperAdmin && (
+          <Card>
+            <CardHeader><CardTitle>User Permissions Management</CardTitle><CardDescription>Manage individual access control for every user. Override default role permissions.</CardDescription></CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">As Super Administrator, you can override default role permissions for any individual user. This allows you to grant or restrict access to specific modules on a per-user basis.</p>
+              <div className="rounded-lg border border-primary/20 bg-primary/5 p-4">
+                <p className="font-medium text-sm mb-2">🔒 Individual Permission Control</p>
+                <p className="text-sm text-muted-foreground mb-3">You have <strong>{students.length + teachers.length + admins.length + parents.length}</strong> total users. Currently <strong>{Object.keys(settings.permissions || {}).length}</strong> users have custom permissions.</p>
+                <Button onClick={()=>navigate('/hr')}>Manage User Permissions in HR Page</Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card>
           <CardHeader><CardTitle>Appearance</CardTitle><CardDescription>Customize the interface preferences.</CardDescription></CardHeader>
           <CardContent className="space-y-4">
@@ -205,6 +428,83 @@ export function SettingsPage() {
         </Card>
       </div>
 
+      {/* Permissions Management Dialog */}
+      <Dialog open={permDialogOpen} onOpenChange={setPermDialogOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Manage Permissions: {selectedUser?.name}
+            </DialogTitle>
+            <DialogDescription>
+              Role: <strong>{selectedUser?.role}</strong> • Email: {selectedUser?.email}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="flex justify-between items-center">
+              <p className="text-sm text-muted-foreground">
+                Selected: <strong>{userModules.length}</strong> of <strong>{MODULES.length}</strong> pages
+              </p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={selectAllModules}>
+                  Select All
+                </Button>
+                <Button size="sm" variant="outline" onClick={clearAllModules}>
+                  Clear All
+                </Button>
+              </div>
+            </div>
+
+            {/* Modules Grid */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {MODULES.map((module) => {
+                const isSelected = userModules.includes(module.to)
+                return (
+                  <div
+                    key={module.to}
+                    onClick={() => toggleModule(module.to)}
+                    className={`
+                      flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all
+                      ${isSelected
+                        ? 'border-primary bg-primary/5 hover:bg-primary/10'
+                        : 'border-border hover:bg-muted/50'
+                      }
+                    `}
+                  >
+                    <span className="text-sm font-medium">{module.label}</span>
+                    {isSelected ? (
+                      <CheckCircle size={18} className="text-green-600" />
+                    ) : (
+                      <XCircle size={18} className="text-gray-400" />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            {/* Actions */}
+            <div className="flex justify-between pt-4 border-t">
+              <Button
+                variant="outline"
+                onClick={resetToDefault}
+                disabled={!hasCustomPermissions(selectedUser?.id || '')}
+              >
+                Reset to Default
+              </Button>
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setPermDialogOpen(false)}>
+                  Cancel
+                </Button>
+                <Button onClick={savePermissions}>
+                  Save Permissions
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reset/Clear Data Dialog */}
       <Dialog open={!!confirm} onOpenChange={(v)=>!v&&setConfirm(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader><div><DialogTitle>{confirm==='reset'?'Reset Demo Data':'Clear All Data'}</DialogTitle><DialogDescription>{confirm==='reset'?'This will replace current local data with the original demo dataset.':'This will remove all records. You can re-import a backup later.'}</DialogDescription></div><DialogClose onClose={()=>setConfirm(null)} /></DialogHeader>

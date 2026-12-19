@@ -1,4 +1,5 @@
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord, Parent } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, Book, BorrowRecord, Discount, Invoice, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord, Parent, Tenant } from '@/types'
+import { uid } from '@/lib/utils'
 
 const id = (p: string, n: number) => `${p}-${String(n).padStart(4,'0')}`
 const now = '2026-09-01T08:00:00.000Z'
@@ -87,14 +88,64 @@ export function createSeedData(): AppData {
     status: i === 10 ? 'On Leave' : 'Active', password: 'teacher123', createdAt: now, updatedAt: now,
   }))
 
+  const tenants: Tenant[] = [
+    {
+      id: id('ten', 1),
+      name: 'Zion Technology College',
+      type: 'college',
+      features: {
+        parentPortal: false,  
+        messaging: false,
+        transport: false,     
+        hostel: true,
+        research: true,
+        library: true
+      },
+      logoText: 'ZTC',
+      address: 'Addis Ababa, Ethiopia',
+      email: 'info@ziontech.edu.et',
+      phone: '+251-11-XXX-XXXX',
+      website: 'www.ziontech.edu.et',
+      status: 'Active',
+      createdAt: now,
+      updatedAt: now
+    },
+    {
+      id: id('ten', 2),
+      name: 'ABC High School',
+      type: 'high_school',
+      features: {
+        parentPortal: true,   
+        messaging: true,
+        transport: true,      
+        hostel: false,
+        research: false,
+        library: true
+      },
+      logoText: 'ABC',
+      address: 'Addis Ababa, Ethiopia',
+      email: 'info@abchighschool.edu.et',
+      phone: '+251-11-YYY-YYYY',
+      website: 'www.abchighschool.edu.et',
+      status: 'Active',
+      createdAt: now,
+      updatedAt: now
+    }
+  ]
+
+  const tenantId1 = tenants[0].id  
+  const tenantId2 = tenants[1].id  
+
   const admins: Administrator[] = [
+    { id:id('adm',0), adminId:'PLATFORM-001', fullName:'Platform Administrator', email:'platform@admin.com', phone:phone(0), position:'Platform Admin', role:'Platform Admin' as any, departmentId:undefined, employmentDate:'2024-01-01', status:'Active', password:'platform123', createdAt:now, updatedAt:now },
     { id:id('adm',1), adminId:'ZTC-A-1001', fullName:'Ato Girma Wolde Mariam', email:'girma.wolde@ziontech.edu.et', phone:phone(1), position:'College Director', role:'Super Administrator', departmentId:undefined, employmentDate:'2014-01-10', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
-    { id:id('adm',2), adminId:'ZTC-A-1002', fullName:'W/ro Almaz Bekele Tessema', email:'almaz.bekele@ziontech.edu.et', phone:phone(2), position:'Academic Dean', role:'Academic Administrator', departmentId:id('dep',1), employmentDate:'2016-06-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
+    { id:id('adm',2), adminId:'ZTC-A-1002', fullName:'W/ro Almaz Bekele Tessema', email:'almaz.bekele@ziontech.edu.et', phone:phone(2), position:'Academic Dean', role:'Academic Dean' as any, departmentId:undefined, employmentDate:'2016-06-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',3), adminId:'ZTC-A-1003', fullName:'Ato Mulugeta Assefa Demeke', email:'mulugeta.assefa@ziontech.edu.et', phone:phone(3), position:'Registrar Head', role:'Registrar', departmentId:undefined, employmentDate:'2017-09-15', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',4), adminId:'ZTC-A-1004', fullName:'W/ro Tigist Hailu Kebede', email:'tigist.hailu@ziontech.edu.et', phone:phone(4), position:'Finance Manager', role:'Finance Administrator', departmentId:id('dep',4), employmentDate:'2018-03-20', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',5), adminId:'ZTC-A-1005', fullName:'Ato Kirubel Tadesse Yilma', email:'kirubel.tadesse@ziontech.edu.et', phone:phone(5), position:'IT Department Head', role:'Department Head', departmentId:id('dep',2), employmentDate:'2019-11-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',6), adminId:'ZTC-A-1006', fullName:'W/ro Aster Tesfaye Gebre', email:'aster.tesfaye@ziontech.edu.et', phone:phone(6), position:'HR & Institution Administrator', role:'Institution Administrator', departmentId:undefined, employmentDate:'2015-04-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
     { id:id('adm',7), adminId:'ZTC-A-1007', fullName:'Ato Yohannes Kebede Alemu', email:'yohannes.kebede@ziontech.edu.et', phone:phone(7), position:'Head Librarian', role:'Librarian', departmentId:undefined, employmentDate:'2020-03-01', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
+    { id:id('adm',8), adminId:'ZTC-A-1008', fullName:'Ato Dawit Negash Beyene', email:'dawit.negash@ziontech.edu.et', phone:phone(8), position:'Logistics Manager', role:'Logistics Manager' as any, departmentId:undefined, employmentDate:'2021-02-10', status:'Active', password:'admin123', createdAt:now, updatedAt:now },
   ]
 
   const students: Student[] = Array.from({length: 50}, (_, i) => {
@@ -188,6 +239,112 @@ const attendance: AttendanceRecord[] = []
       ex++
     }
   }
+  
+  const onlineExam1: Examination = {
+    id: id('exm', ex++),
+    name: 'Introduction to Programming - Online Quiz',
+    courseId: id('crs', 1), // First computer science course
+    type: 'Quiz',
+    date: '2026-12-20',
+    maxMarks: 30,
+    academicYear: '2026/2027',
+    semester: 'Semester I',
+    status: 'Scheduled',
+    isOnline: true,
+    duration: 30,
+    instructions: 'Answer all questions. No use of external materials. Good luck!',
+    questions: [
+      {
+        id: uid('q'),
+        type: 'Multiple Choice',
+        question: 'What is a variable in programming?',
+        points: 10,
+        options: ['A storage location for data', 'A type of loop', 'A function', 'A class'],
+        correctAnswer: 0
+      },
+      {
+        id: uid('q'),
+        type: 'True/False',
+        question: 'Python is a compiled programming language.',
+        points: 5,
+        options: ['True', 'False'],
+        correctAnswer: 1
+      },
+      {
+        id: uid('q'),
+        type: 'Multiple Choice',
+        question: 'Which of the following is used to comment code in Python?',
+        points: 10,
+        options: ['// comment', '/* comment */', '# comment', '<!-- comment -->'],
+        correctAnswer: 2
+      },
+      {
+        id: uid('q'),
+        type: 'Short Answer',
+        question: 'What does CPU stand for?',
+        points: 5
+      }
+    ],
+    createdAt: now,
+    updatedAt: now
+  }
+  
+  const onlineExam2: Examination = {
+    id: id('exm', ex++),
+    name: 'Data Structures - Midterm Online Exam',
+    courseId: id('crs', 2), // Second computer science course
+    type: 'Midterm',
+    date: '2026-12-22',
+    maxMarks: 50,
+    academicYear: '2026/2027',
+    semester: 'Semester I',
+    status: 'Scheduled',
+    isOnline: true,
+    duration: 60,
+    instructions: 'Read each question carefully. Show your work for partial credit. No collaboration allowed.',
+    questions: [
+      {
+        id: uid('q'),
+        type: 'Multiple Choice',
+        question: 'What is the time complexity of binary search?',
+        points: 10,
+        options: ['O(n)', 'O(log n)', 'O(n²)', 'O(1)'],
+        correctAnswer: 1
+      },
+      {
+        id: uid('q'),
+        type: 'Multiple Choice',
+        question: 'Which data structure uses LIFO (Last In First Out)?',
+        points: 10,
+        options: ['Queue', 'Stack', 'Array', 'Tree'],
+        correctAnswer: 1
+      },
+      {
+        id: uid('q'),
+        type: 'True/False',
+        question: 'A linked list can grow dynamically in size.',
+        points: 5,
+        options: ['True', 'False'],
+        correctAnswer: 0
+      },
+      {
+        id: uid('q'),
+        type: 'Short Answer',
+        question: 'Name two advantages of using a linked list over an array.',
+        points: 10
+      },
+      {
+        id: uid('q'),
+        type: 'Essay',
+        question: 'Explain the difference between a stack and a queue. Provide real-world examples of each.',
+        points: 15
+      }
+    ],
+    createdAt: now,
+    updatedAt: now
+  }
+  
+  examinations.push(onlineExam1, onlineExam2)
 
   const grades: Grade[] = []
   let gr = 1
@@ -395,5 +552,5 @@ const attendance: AttendanceRecord[] = []
     { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
   ]
 
-  return { students, teachers, admins, departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, admissions, studentDocuments, transfers, staffQualifications, staffAttendance, parents, messages: [], messageThreads: [], vehicles: [], drivers: [], transportRoutes: [], transportSchedules: [], transportAssignments: [], materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], settings }
+  return { tenants, students, teachers, admins, staff: [], departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, admissions, studentDocuments, transfers, staffQualifications, staffAttendance, parents, messages: [], messageThreads: [], vehicles: [], drivers: [], transportRoutes: [], transportSchedules: [], transportAssignments: [], materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], questions: [], examSubmissions: [], settings }
 }

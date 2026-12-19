@@ -1,11 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StatCard } from '@/components/common/StatCard'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp, Bell, ClipboardList, UserPlus, FileText, ArrowLeftRight, FileCheck2, ClipboardCheck, Briefcase } from 'lucide-react'
+import { GraduationCap, Users, BookOpen, Building2, CalendarCheck, Wallet, TrendingUp, Bell, ClipboardList, UserPlus, FileText, ArrowLeftRight, FileCheck2, ClipboardCheck, Briefcase, LibraryBig } from 'lucide-react'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, BarChart, Bar, PieChart, Pie, Cell, AreaChart, Area, Legend } from 'recharts'
 import { Avatar } from '@/components/common/Avatar'
 import { formatCurrency, formatDate, percent } from '@/lib/utils'
@@ -18,13 +18,25 @@ export function DashboardPage() {
   const { students, teachers, admins, courses, departments, programs, attendance, payments, announcements, enrollments, grades, examinations, timetables, classrooms, notifications, admissions, transfers, studentDocuments, fees, discounts, invoices, staffAttendance, parents, books, borrowRecords, settings } = useAppStore()
 
   const session = settings.currentSession
+  const navigate = useNavigate()
+  
+  
+  useEffect(() => {
+    if (session?.role === 'Platform Admin') {
+      navigate('/platform', { replace: true })
+    }
+  }, [session?.role, navigate])
+  
   const isStudent = session?.role === 'Student'
   const isTeacher = session?.role === 'Teacher'
   const isRegistrar = session?.role === 'Registrar'
   const isHR = session?.role === 'Institution Administrator'
   const isParent = session?.role === 'Parent'
   const isLibrarian = session?.role === 'Librarian'
-  const navigate = useNavigate()
+  const isAcademicDean = session?.role === 'Academic Dean'
+  const isDepartmentHead = session?.role === 'Department Head'
+  const isLogisticsManager = session?.role === 'Logistics Manager'
+  const isFinanceAdmin = session?.role === 'Finance Administrator'
 
   const getDept = (id: string) => departments.find(d => d.id === id)?.name || '—'
   const getCourse = (id: string) => courses.find(c => c.id === id)
@@ -1288,6 +1300,364 @@ if (isLibrarian) {
   const recentPayments = [...payments].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5)
   const upcomingExams = examinations.filter(e => e.status === 'Scheduled').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
   const todayClasses = timetables.filter(t => t.day === 'Friday').slice(0, 5)
+
+  if (isAcademicDean) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Academic Dean Dashboard" description="Strategic oversight of academic structure and programs." breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]} />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Total Courses" value={courses.length} icon={BookOpen} tone="violet" onClick={() => navigate('/courses')} />
+          <StatCard title="Active Departments" value={departments.filter(d => d.status === 'Active').length} icon={Building2} tone="amber" onClick={() => navigate('/departments')} />
+          <StatCard title="Active Programs" value={programs.filter(p => p.status === 'Active').length} icon={LibraryBig} tone="blue" onClick={() => navigate('/programs')} />
+          <StatCard title="Courses This Semester" value={courses.filter(c => c.semester === settings.semester && c.academicYear === settings.academicYear).length} icon={BookOpen} tone="green" />
+        </div>
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Programs by Department</CardTitle><CardDescription>Program distribution across departments.</CardDescription></CardHeader>
+            <CardContent>
+              {departments.map(dept => {
+                const deptPrograms = programs.filter(p => p.departmentId === dept.id)
+                return (
+                  <div key={dept.id} className="flex items-center justify-between py-2 border-b border-border/60 last:border-0">
+                    <span className="text-sm font-medium">{dept.name}</span>
+                    <Badge variant="outline">{deptPrograms.length} programs</Badge>
+                  </div>
+                )
+              })}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader><CardTitle>Courses by Department</CardTitle><CardDescription>Course offerings per department.</CardDescription></CardHeader>
+            <CardContent>
+              {departments.map(dept => {
+                const deptCourses = courses.filter(c => c.departmentId === dept.id)
+                return (
+                  <div key={dept.id} className="flex items-center justify-between py-2 border-b border-border/60 last:border-0">
+                    <span className="text-sm font-medium">{dept.name}</span>
+                    <Badge variant="outline">{deptCourses.length} courses</Badge>
+                  </div>
+                )
+              })}
+            </CardContent>
+          </Card>
+        </div>
+        <Card>
+          <CardHeader><CardTitle>Recent Announcements</CardTitle><CardDescription>Latest institutional announcements.</CardDescription></CardHeader>
+          <CardContent>
+            {announcements.slice(0, 5).map(a => (
+              <div key={a.id} className="flex items-start gap-3 border-b border-border/60 pb-3 mb-3 last:border-0 last:mb-0">
+                <div className="flex-1">
+                  <p className="text-sm font-medium">{a.title}</p>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{a.description}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatDate(a.publishDate)}</p>
+                </div>
+                <Badge variant={a.category === 'Academic' ? 'default' : 'secondary'}>{a.category}</Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (isDepartmentHead) {
+    const deptHead = admins.find(a => a.id === session?.userId)
+    const myDept = departments.find(d => d.id === deptHead?.departmentId)
+    const myDeptCourses = courses.filter(c => c.departmentId === myDept?.id)
+    const myDeptEnrollments = enrollments.filter(e => myDeptCourses.some(c => c.id === e.courseId))
+    const myDeptExams = examinations.filter(e => myDeptCourses.some(c => c.id === e.courseId))
+    const upcomingExams = myDeptExams.filter(e => e.status === 'Scheduled').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5)
+    
+    return (
+      <div className="space-y-6">
+        <PageHeader 
+          title={`${myDept?.name || 'Department'} Head Dashboard`} 
+          description="Manage courses, enrollments, exams, and timetables for your department." 
+          breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]} 
+        />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Department Courses" value={myDeptCourses.length} icon={BookOpen} tone="violet" onClick={() => navigate('/courses')} />
+          <StatCard title="Enrolled Students" value={myDeptEnrollments.filter(e => e.status === 'Active').length} icon={GraduationCap} tone="blue" onClick={() => navigate('/enrollments')} />
+          <StatCard title="Scheduled Exams" value={myDeptExams.filter(e => e.status === 'Scheduled').length} icon={FileText} tone="amber" onClick={() => navigate('/exams')} />
+          <StatCard title="This Semester" value={myDeptCourses.filter(c => c.semester === settings.semester && c.academicYear === settings.academicYear).length} icon={BookOpen} tone="green" onClick={() => navigate('/courses')} />
+        </div>
+        
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Courses in {myDept?.name}</CardTitle><CardDescription>All courses offered by your department.</CardDescription></CardHeader>
+            <CardContent>
+              {myDeptCourses.slice(0, 8).map(course => {
+                const teacher = teachers.find(t => t.id === course.teacherId)
+                const enrolled = enrollments.filter(e => e.courseId === course.id && e.status === 'Active').length
+                return (
+                  <div key={course.id} className="flex items-center justify-between py-2 border-b border-border/60 last:border-0">
+                    <div>
+                      <p className="text-sm font-medium">{course.code} - {course.name}</p>
+                      <p className="text-xs text-muted-foreground">{teacher ? `${teacher.firstName} ${teacher.lastName}` : 'No teacher assigned'}</p>
+                    </div>
+                    <Badge variant="outline">{enrolled} enrolled</Badge>
+                  </div>
+                )
+              })}
+              {myDeptCourses.length === 0 && <p className="text-sm text-muted-foreground py-4 text-center">No courses in this department yet.</p>}
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader><CardTitle>Upcoming Exams</CardTitle><CardDescription>Scheduled examinations for your department.</CardDescription></CardHeader>
+            <CardContent>
+              {upcomingExams.map(exam => {
+                const course = courses.find(c => c.id === exam.courseId)
+                return (
+                  <div key={exam.id} className="flex items-start justify-between py-2 border-b border-border/60 last:border-0">
+                    <div>
+                      <p className="text-sm font-medium">{exam.name}</p>
+                      <p className="text-xs text-muted-foreground">{course?.code} - {formatDate(exam.date)}</p>
+                    </div>
+                    <Badge variant="outline">{exam.maxMarks} marks</Badge>
+                  </div>
+                )
+              })}
+              {upcomingExams.length === 0 && <p className="text-sm text-muted-foreground py-4 text-center">No upcoming exams scheduled.</p>}
+            </CardContent>
+          </Card>
+        </div>
+        
+        <Card>
+          <CardHeader><CardTitle>Recent Announcements</CardTitle><CardDescription>Latest institutional announcements.</CardDescription></CardHeader>
+          <CardContent>
+            {announcements.slice(0, 5).map(a => (
+              <div key={a.id} className="flex items-start gap-3 border-b border-border/60 pb-3 mb-3 last:border-0 last:mb-0">
+                <div className="flex-1">
+                  <p className="text-sm font-medium">{a.title}</p>
+                  <p className="text-xs text-muted-foreground line-clamp-2">{a.description}</p>
+                  <p className="text-xs text-muted-foreground mt-1">{formatDate(a.publishDate)}</p>
+                </div>
+                <Badge variant={a.category === 'Academic' ? 'default' : 'secondary'}>{a.category}</Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (isLogisticsManager) {
+    return (
+      <div className="space-y-6">
+        <PageHeader 
+          title="Logistics Manager Dashboard" 
+          description="Manage classrooms and transport resources for the institution." 
+          breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]} 
+        />
+        
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Total Classrooms" value={classrooms.length} icon={Building2} tone="blue" onClick={() => navigate('/classrooms')} />
+          <StatCard title="Available Rooms" value={classrooms.filter(c => c.status === 'Available').length} icon={Building2} tone="green" onClick={() => navigate('/classrooms')} />
+          <StatCard title="In Maintenance" value={classrooms.filter(c => c.status === 'Maintenance').length} icon={Building2} tone="amber" onClick={() => navigate('/classrooms')} />
+          <StatCard title="Total Capacity" value={classrooms.reduce((sum, c) => sum + c.capacity, 0)} icon={Users} tone="violet" onClick={() => navigate('/classrooms')} />
+        </div>
+
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Classroom Overview</CardTitle><CardDescription>All institutional classrooms by building and status.</CardDescription></CardHeader>
+            <CardContent>
+              {classrooms.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No classrooms registered yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {classrooms.slice(0, 8).map(room => (
+                    <div key={room.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                      <div>
+                        <p className="text-sm font-medium text-foreground">{room.name}</p>
+                        <p className="text-xs text-muted-foreground">{room.building} · Floor {room.floor} · {room.type}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-muted-foreground">Cap: {room.capacity}</span>
+                        <Badge variant={statusVariant(room.status)}>{room.status}</Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Recent Announcements</CardTitle><CardDescription>Latest institutional announcements.</CardDescription></CardHeader>
+            <CardContent>
+              {announcements.slice(0, 5).map(a => (
+                <div key={a.id} className="flex items-start gap-3 border-b border-border/60 pb-3 mb-3 last:border-0 last:mb-0">
+                  <div className="flex-1">
+                    <p className="text-sm font-medium">{a.title}</p>
+                    <p className="text-xs text-muted-foreground line-clamp-2">{a.description}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{formatDate(a.publishDate)}</p>
+                  </div>
+                  <Badge variant={a.category === 'Academic' ? 'default' : 'secondary'}>{a.category}</Badge>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  if (isFinanceAdmin) {
+    const totalCollected = payments.filter(p => p.status === 'Paid' || p.status === 'Partial').reduce((sum, p) => sum + p.amount, 0)
+    const totalInvoiced = invoices.reduce((sum, i) => sum + i.netAmount + i.penaltyAmount, 0)
+    const totalOutstanding = totalInvoiced - totalCollected
+    const paidInvoices = invoices.filter(i => i.status === 'Paid').length
+    const unpaidInvoices = invoices.filter(i => i.status === 'Unpaid').length
+    const partialInvoices = invoices.filter(i => i.status === 'Partial').length
+    const recentPayments = payments.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8)
+    const overdueInvoices = invoices.filter(i => i.status !== 'Paid' && new Date(i.dueDate) < new Date())
+    const activeDiscounts = discounts.filter(d => d.status === 'Active')
+    
+    const paymentsByMonth = [...new Set(payments.map(p => p.date.slice(0, 7)))].sort().slice(-6).map(month => {
+      const monthPayments = payments.filter(p => p.date.startsWith(month))
+      return {
+        month: month.slice(5),
+        amount: monthPayments.reduce((sum, p) => sum + p.amount, 0)
+      }
+    })
+
+    return (
+      <div className="space-y-6">
+        <PageHeader 
+          title="Finance Dashboard" 
+          description="Financial overview, payments, invoices, and revenue tracking." 
+          breadcrumbs={[{ label: 'Home' }, { label: 'Dashboard' }]} 
+          action={<Button onClick={() => navigate('/finance')}><Wallet size={16} />Open Finance Module</Button>}
+        />
+        
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard title="Total Collected" value={formatCurrency(totalCollected, settings.finance?.currency || 'ETB')} icon={Wallet} tone="green" onClick={() => navigate('/finance')} />
+          <StatCard title="Outstanding" value={formatCurrency(totalOutstanding, settings.finance?.currency || 'ETB')} icon={TrendingUp} tone="amber" onClick={() => navigate('/finance')} />
+          <StatCard title="Total Invoiced" value={formatCurrency(totalInvoiced, settings.finance?.currency || 'ETB')} icon={FileText} tone="blue" onClick={() => navigate('/finance')} />
+          <StatCard title="Overdue Invoices" value={overdueInvoices.length} icon={Bell} tone="rose" onClick={() => navigate('/finance')} />
+        </div>
+
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-3">
+          <Card>
+            <CardHeader><CardTitle>Invoice Status</CardTitle><CardDescription>Breakdown of invoice payment statuses.</CardDescription></CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between p-3 rounded-lg bg-green-50 dark:bg-green-950/20">
+                  <span className="text-sm font-medium">Paid</span>
+                  <span className="text-lg font-bold text-green-600">{paidInvoices}</span>
+                </div>
+                <div className="flex items-center justify-between p-3 rounded-lg bg-amber-50 dark:bg-amber-950/20">
+                  <span className="text-sm font-medium">Partial</span>
+                  <span className="text-lg font-bold text-amber-600">{partialInvoices}</span>
+                </div>
+                <div className="flex items-center justify-between p-3 rounded-lg bg-red-50 dark:bg-red-950/20">
+                  <span className="text-sm font-medium">Unpaid</span>
+                  <span className="text-lg font-bold text-red-600">{unpaidInvoices}</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader><CardTitle>Revenue Trend (Last 6 Months)</CardTitle><CardDescription>Monthly payment collection overview.</CardDescription></CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={200}>
+                <AreaChart data={paymentsByMonth}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="month" />
+                  <YAxis />
+                  <Tooltip formatter={(value) => formatCurrency(Number(value), settings.finance?.currency || 'ETB')} />
+                  <Area type="monotone" dataKey="amount" stroke="#2563eb" fill="#3b82f6" fillOpacity={0.6} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="grid gap-4 grid-cols-1 lg:grid-cols-2">
+          <Card>
+            <CardHeader><CardTitle>Recent Payments</CardTitle><CardDescription>Latest payment transactions received.</CardDescription></CardHeader>
+            <CardContent>
+              {recentPayments.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No payments recorded yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {recentPayments.map(payment => {
+                    const student = students.find(s => s.id === payment.studentId)
+                    return (
+                      <div key={payment.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{student ? `${student.firstName} ${student.lastName}` : 'Unknown'}</p>
+                          <p className="text-xs text-muted-foreground">{payment.feeType} · {formatDate(payment.date)}</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-bold text-green-600">{formatCurrency(payment.amount, settings.finance?.currency || 'ETB')}</p>
+                          <Badge variant={statusVariant(payment.status)} className="text-xs">{payment.status}</Badge>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Overdue Invoices</CardTitle><CardDescription>Invoices past their due date.</CardDescription></CardHeader>
+            <CardContent>
+              {overdueInvoices.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-4 text-center">No overdue invoices.</p>
+              ) : (
+                <div className="space-y-3">
+                  {overdueInvoices.slice(0, 8).map(invoice => {
+                    const student = students.find(s => s.id === invoice.studentId)
+                    const daysOverdue = Math.floor((new Date().getTime() - new Date(invoice.dueDate).getTime()) / (1000 * 60 * 60 * 24))
+                    return (
+                      <div key={invoice.id} className="flex items-center justify-between gap-4 border-b border-border/60 pb-3 last:border-0 last:pb-0">
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{student ? `${student.firstName} ${student.lastName}` : 'Unknown'}</p>
+                          <p className="text-xs text-muted-foreground">{invoice.invoiceId} · {daysOverdue} days overdue</p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-bold text-red-600">{formatCurrency(invoice.netAmount - invoice.paidAmount, settings.finance?.currency || 'ETB')}</p>
+                          <p className="text-xs text-muted-foreground">Due: {formatDate(invoice.dueDate)}</p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card>
+          <CardHeader><CardTitle>Active Discounts & Scholarships</CardTitle><CardDescription>Currently active financial aid and discounts.</CardDescription></CardHeader>
+          <CardContent>
+            {activeDiscounts.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">No active discounts.</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {activeDiscounts.slice(0, 6).map(discount => {
+                  const student = students.find(s => s.id === discount.studentId)
+                  return (
+                    <div key={discount.id} className="rounded-lg border border-border p-3">
+                      <p className="text-sm font-medium">{student ? `${student.firstName} ${student.lastName}` : 'Unknown'}</p>
+                      <p className="text-xs text-muted-foreground mt-1">{discount.type}: {discount.name}</p>
+                      <p className="text-sm font-bold text-green-600 mt-2">
+                        {discount.isPercentage ? `${discount.amount}%` : formatCurrency(discount.amount, settings.finance?.currency || 'ETB')}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">

@@ -1,10 +1,11 @@
 import { create } from 'zustand'
 import { storageService } from '@/services/storage.service'
 import { createSeedData } from '@/services/seed.service'
-import type { AppData, Student, Teacher, Administrator, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, BorrowRecord, Book, CurrentSession, CourseMaterial, Assignment, AssignmentSubmission, OnlineClass, Discount, Invoice, InstallmentPlan, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord, Parent, Message, MessageThread, Vehicle, Driver, TransportRoute, TransportSchedule, TransportAssignment } from '@/types'
+import type { AppData, Student, Teacher, Administrator, Staff, Department, Program, Course, Enrollment, AttendanceRecord, Examination, Grade, TimetableEntry, Classroom, FeeStructure, Payment, Announcement, AppNotification, Settings, BorrowRecord, Book, CurrentSession, CourseMaterial, Assignment, AssignmentSubmission, OnlineClass, Discount, Invoice, InstallmentPlan, AdmissionApplication, StudentDocument, StudentTransfer, StaffQualification, StaffAttendanceRecord, Parent, Message, MessageThread, Vehicle, Driver, TransportRoute, TransportSchedule, TransportAssignment, Tenant, Question, ExamSubmission } from '@/types'
 
 type EntityMap = {
-  students: Student; teachers: Teacher; admins: Administrator; departments: Department; programs: Program; courses: Course;
+  tenants: Tenant;
+  students: Student; teachers: Teacher; admins: Administrator; staff: Staff; departments: Department; programs: Program; courses: Course;
   enrollments: Enrollment; attendance: AttendanceRecord; examinations: Examination; grades: Grade; timetables: TimetableEntry;
   classrooms: Classroom; fees: FeeStructure; payments: Payment; announcements: Announcement; notifications: AppNotification;
   books: Book; borrowRecords: BorrowRecord;
@@ -14,6 +15,7 @@ type EntityMap = {
   messages: Message; messageThreads: MessageThread;
   vehicles: Vehicle; drivers: Driver; transportRoutes: TransportRoute; transportSchedules: TransportSchedule; transportAssignments: TransportAssignment;
   materials: CourseMaterial; assignments: Assignment; submissions: AssignmentSubmission; onlineClasses: OnlineClass; discounts: Discount; invoices: Invoice; installmentPlans: InstallmentPlan;
+  questions: Question; examSubmissions: ExamSubmission;
 }
 
 interface AppStore extends AppData {
@@ -42,6 +44,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const existing = storageService.load()
     if (existing) {
       const seeded = createSeedData()
+      if (!Array.isArray(existing.tenants)) existing.tenants = seeded.tenants
+      if (!Array.isArray(existing.staff)) existing.staff = []
       if (!Array.isArray(existing.books)) existing.books = seeded.books
       if (!Array.isArray(existing.borrowRecords)) existing.borrowRecords = seeded.borrowRecords
       if (!Array.isArray(existing.admissions)) existing.admissions = seeded.admissions
@@ -96,7 +100,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
   persist: () => {
     const s = get()
     const data: AppData = {
-      students: s.students, teachers: s.teachers, admins: s.admins, departments: s.departments, programs: s.programs, courses: s.courses,
+      tenants: s.tenants,
+      students: s.students, teachers: s.teachers, admins: s.admins, staff: s.staff, departments: s.departments, programs: s.programs, courses: s.courses,
       enrollments: s.enrollments, attendance: s.attendance, examinations: s.examinations, grades: s.grades, timetables: s.timetables,
       classrooms: s.classrooms, fees: s.fees, payments: s.payments, announcements: s.announcements, notifications: s.notifications,
       books: s.books, borrowRecords: s.borrowRecords,
@@ -106,6 +111,7 @@ export const useAppStore = create<AppStore>((set, get) => ({
       messages: s.messages, messageThreads: s.messageThreads,
       vehicles: s.vehicles, drivers: s.drivers, transportRoutes: s.transportRoutes, transportSchedules: s.transportSchedules, transportAssignments: s.transportAssignments,
       materials: s.materials, assignments: s.assignments, submissions: s.submissions, onlineClasses: s.onlineClasses, discounts: s.discounts, invoices: s.invoices, installmentPlans: s.installmentPlans,
+      questions: s.questions, examSubmissions: s.examSubmissions,
       settings: s.settings,
     }
     storageService.save(data)
@@ -143,7 +149,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
     const empty = createSeedData()
     const cleared: AppData = {
       ...empty,
-      students: [], teachers: [], admins: [], departments: [], programs: [], courses: [],
+      tenants: [],
+      students: [], teachers: [], admins: [], staff: [], departments: [], programs: [], courses: [],
       enrollments: [], attendance: [], examinations: [], grades: [], timetables: [], classrooms: [],
       fees: [], payments: [], announcements: [], notifications: [],
       books: [], borrowRecords: [], materials: [], assignments: [], submissions: [], onlineClasses: [], discounts: [], invoices: [], installmentPlans: [],

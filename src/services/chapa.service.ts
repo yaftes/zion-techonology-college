@@ -55,7 +55,7 @@ export interface ChapaVerifyResponse {
   }
 }
 
-export class ChapaService {
+class ChapaService {
   private config: ChapaConfig
 
   constructor(config: ChapaConfig) {
@@ -164,3 +164,15 @@ export class ChapaService {
     )
   }
 }
+
+// Create default instance
+const chapaConfig: ChapaConfig = {
+  publicKey: import.meta.env.VITE_CHAPA_PUBLIC_KEY || '',
+  secretKey: import.meta.env.VITE_CHAPA_SECRET_KEY || '',
+  callbackUrl: `${window.location.origin}/payment/callback`,
+  returnUrl: `${window.location.origin}/payments`,
+  enabled: !!import.meta.env.VITE_CHAPA_SECRET_KEY,
+}
+
+export const chapaService = new ChapaService(chapaConfig)
+export { ChapaService }

@@ -17,29 +17,31 @@ import { formatDate, uid, downloadCSV, downloadExcel, printReportPDF, percent, g
 import { MODULES, MANAGED_ROLES, DEFAULT_ROLE_ACCESS, effectiveAccess } from '@/lib/permissions'
 import type { Teacher, Administrator, Department, StaffQualification, StaffAttendanceRecord } from '@/types'
 
-const ADMIN_ROLES = ['Super Administrator', 'Institution Administrator', 'Academic Administrator', 'Registrar', 'Finance Administrator', 'Department Head', 'Librarian'] as const
+const ADMIN_ROLES = ['Super Administrator', 'Institution Administrator', 'Academic Dean', 'Registrar', 'Finance Administrator', 'Department Head', 'Logistics Manager', 'Librarian'] as const
 const emptyTeacher = { firstName: '', middleName: '', lastName: '', gender: 'Male', dateOfBirth: '', email: '', phone: '', address: '', departmentId: '', specialization: '', qualification: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active' }
 const emptyAdmin = { fullName: '', email: '', phone: '', position: '', role: 'Institution Administrator', departmentId: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active' }
+const emptyStaff = { fullName: '', email: '', phone: '', gender: 'Male', dateOfBirth: '', address: '', role: 'Support Staff', department: '', employmentDate: new Date().toISOString().slice(0, 10), status: 'Active', licenseNumber: '', specialNotes: '' }
 const emptyQualification = { staffId: '', staffType: 'Teacher', degree: '', field: '', institution: '', completionYear: '' }
 const emptyDepartment = { code: '', name: '', description: '', headTeacherId: '', status: 'Active' }
 
 type CredentialsInfo = { type: string; id: string; name: string; email: string; password: string }
 
 type StaffRow = {
-  id: string; collection: 'teachers' | 'admins'; type: 'Teacher' | 'Administrator'; badgeId: string; name: string; email: string;
+  id: string; collection: 'teachers' | 'admins' | 'staff'; type: 'Teacher' | 'Administrator' | 'Staff'; badgeId: string; name: string; email: string;
   departmentId?: string; detail: string; qualification: string; employmentDate: string; status: string;
 }
 
 export function HRPage() {
   const navigate = useNavigate()
-  const { teachers, admins, students, departments, programs, courses, enrollments, grades, examinations, staffQualifications, staffAttendance, settings, add, update, remove, updateSettings } = useAppStore()
+  const { teachers, admins, staff, students, departments, programs, courses, enrollments, grades, examinations, staffQualifications, staffAttendance, settings, add, update, remove, updateSettings } = useAppStore()
 
   const [tab, setTab] = useState<'overview' | 'staff' | 'qualifications' | 'attendance' | 'departments' | 'permissions' | 'institution' | 'documents' | 'reports'>('overview')
   const [staffOpen, setStaffOpen] = useState(false)
   const [editingStaff, setEditingStaff] = useState<StaffRow | null>(null)
   const [teacherForm, setTeacherForm] = useState<any>(emptyTeacher)
   const [adminForm, setAdminForm] = useState<any>(emptyAdmin)
-  const [staffType, setStaffType] = useState<'Teacher' | 'Administrator'>('Teacher')
+  const [staffForm, setStaffForm] = useState<any>(emptyStaff)
+  const [staffType, setStaffType] = useState<'Teacher' | 'Administrator' | 'Staff'>('Teacher')
   const [confirmStaff, setConfirmStaff] = useState<StaffRow | null>(null)
   const [qualOpen, setQualOpen] = useState(false)
   const [editingQual, setEditingQual] = useState<StaffQualification | null>(null)
@@ -56,15 +58,17 @@ export function HRPage() {
   const [docGenType, setDocGenType] = useState<'transcript' | 'enrollment' | 'admission' | 'id-card' | null>(null)
 
   const deptName = (id?: string) => departments.find(d => d.id === id)?.name || '—'
-  const staffName = (id: string, type: 'Teacher' | 'Administrator') => {
+  const staffName = (id: string, type: 'Teacher' | 'Administrator' | 'Staff') => {
     if (type === 'Teacher') { const t = teachers.find(x => x.id === id); return t ? `${t.firstName} ${t.lastName}` : '—' }
+    if (type === 'Staff') { const s = staff.find(x => x.id === id); return s ? s.fullName : '—' }
     return admins.find(x => x.id === id)?.fullName || '—'
   }
 
   const staffRows: StaffRow[] = useMemo(() => [
     ...teachers.map<StaffRow>(t => ({ id: t.id, collection: 'teachers', type: 'Teacher', badgeId: t.teacherId, name: `${t.firstName} ${t.middleName} ${t.lastName}`, email: t.email, departmentId: t.departmentId, detail: t.specialization, qualification: t.qualification, employmentDate: t.employmentDate, status: t.status })),
     ...admins.map<StaffRow>(a => ({ id: a.id, collection: 'admins', type: 'Administrator', badgeId: a.adminId, name: a.fullName, email: a.email, departmentId: a.departmentId, detail: a.position, qualification: staffQualifications.find(q => q.staffId === a.id)?.degree ? `${staffQualifications.find(q => q.staffId === a.id)?.degree} ${staffQualifications.find(q => q.staffId === a.id)?.field}` : '—', employmentDate: a.employmentDate, status: a.status })),
-  ], [teachers, admins, staffQualifications])
+    ...(staff || []).map<StaffRow>(s => ({ id: s.id, collection: 'staff', type: 'Staff', badgeId: s.staffId, name: s.fullName, email: s.email, detail: s.role, qualification: staffQualifications.find(q => q.staffId === s.id)?.degree ? `${staffQualifications.find(q => q.staffId === s.id)?.degree}` : '—', employmentDate: s.employmentDate, status: s.status })),
+  ], [teachers, admins, staff, staffQualifications])
 
   const latestDateRecords = useMemo(() => staffAttendance.filter(a => a.date === attendanceDate), [staffAttendance, attendanceDate])
   const attendanceRateAll = useMemo(() => {
@@ -73,16 +77,19 @@ export function HRPage() {
     return percent(favorable, staffAttendance.length)
   }, [staffAttendance])
 
-  const openStaffDialog = (row?: StaffRow, type?: 'Teacher' | 'Administrator') => {
+  const openStaffDialog = (row?: StaffRow, type?: 'Teacher' | 'Administrator' | 'Staff') => {
     const nextType = row ? row.type : (type || 'Teacher')
     setStaffType(nextType)
     setEditingStaff(row || null)
     if (nextType === 'Teacher') {
       const t = row ? teachers.find(x => x.id === row.id) : undefined
       setTeacherForm(t ? { ...emptyTeacher, ...t } : { ...emptyTeacher, departmentId: departments[0]?.id || '' })
-    } else {
+    } else if (nextType === 'Administrator') {
       const a = row ? admins.find(x => x.id === row.id) : undefined
       setAdminForm(a ? { ...emptyAdmin, ...a, departmentId: a.departmentId || '' } : { ...emptyAdmin })
+    } else {
+      const s = row ? staff.find(x => x.id === row.id) : undefined
+      setStaffForm(s ? { ...emptyStaff, ...s } : { ...emptyStaff })
     }
     setStaffOpen(true)
   }
@@ -104,13 +111,13 @@ export function HRPage() {
         toast.success(`Teacher ${teacher.firstName} ${teacher.lastName} registered successfully.`)
         setTimeout(() => setCredentialsInfo(creds), 300)
       }
-    } else {
+    } else if (staffType === 'Administrator') {
       if (!adminForm.fullName || !adminForm.email || !adminForm.position) { toast.error('Full name, email and position are required.'); return }
       const payload = { ...adminForm, departmentId: adminForm.departmentId || undefined }
       if (editingStaff) {
         update('admins', editingStaff.id, payload)
         setStaffOpen(false)
-        toast.success('Staff profile updated.')
+        toast.success('Administrator profile updated.')
       } else {
         const tempPassword = generateTempPassword()
         const admin: Administrator = { ...payload, password: tempPassword, id: uid('adm'), adminId: `ZTC-A-${1001 + admins.length}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
@@ -118,6 +125,21 @@ export function HRPage() {
         const creds = { type: adminForm.role, id: admin.adminId, name: admin.fullName, email: admin.email, password: tempPassword }
         setStaffOpen(false)
         toast.success(`${adminForm.role} ${admin.fullName} registered successfully.`)
+        setTimeout(() => setCredentialsInfo(creds), 300)
+      }
+    } else {
+      if (!staffForm.fullName || !staffForm.email || !staffForm.role) { toast.error('Full name, email and role are required.'); return }
+      if (editingStaff) {
+        update('staff', editingStaff.id, staffForm)
+        setStaffOpen(false)
+        toast.success('Staff member profile updated.')
+      } else {
+        const tempPassword = generateTempPassword()
+        const newStaff: any = { ...staffForm, password: tempPassword, id: uid('stf'), staffId: `ZTC-S-${1001 + (staff?.length || 0)}`, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }
+        add('staff', newStaff)
+        const creds = { type: staffForm.role, id: newStaff.staffId, name: newStaff.fullName, email: newStaff.email, password: tempPassword }
+        setStaffOpen(false)
+        toast.success(`${staffForm.role} ${newStaff.fullName} registered successfully.`)
         setTimeout(() => setCredentialsInfo(creds), 300)
       }
     }
@@ -170,7 +192,6 @@ export function HRPage() {
     toast.success(`${permissionRole} restored to default access.`)
   }
 
-  // Document Generation Functions
   const generateTranscript = (studentId: string) => {
     const student = students.find(s => s.id === studentId)
     if (!student) { toast.error('Student not found.'); return }
@@ -700,12 +721,13 @@ export function HRPage() {
     )},
   ]
 
-  const tabs = ['overview', 'staff', 'qualifications', 'attendance', 'departments', 'permissions', 'institution', 'documents', 'reports'] as const
-  const tabLabels: Record<string, string> = { overview: 'Overview', staff: 'Staff Directory', qualifications: 'Qualifications', attendance: 'Staff Attendance', departments: 'Staff Departments', permissions: 'Staff Permissions', institution: 'Institution Management', documents: 'Document Management', reports: 'Staff Reports' }
+  const tabs = ['overview', 'staff', 'qualifications', 'attendance', 'departments', 'reports'] as const
+  const tabLabels: Record<string, string> = { overview: 'Overview', staff: 'Staff Directory', qualifications: 'Qualifications', attendance: 'Staff Attendance', departments: 'Staff Departments', reports: 'Staff Reports' }
 
   const attendanceStaffRows = [
-    ...teachers.map(t => ({ key: t.id, type: 'Teacher', badge: t.teacherId, name: `${t.firstName} ${t.lastName}` })),
-    ...admins.map(a => ({ key: a.id, type: 'Administrator', badge: a.adminId, name: a.fullName })),
+    ...teachers.map(t => ({ key: t.id, type: 'Teacher' as const, badge: t.teacherId, name: `${t.firstName} ${t.lastName}` })),
+    ...admins.map(a => ({ key: a.id, type: 'Administrator' as const, badge: a.adminId, name: a.fullName })),
+    ...(staff || []).map(s => ({ key: s.id, type: 'Staff' as const, badge: s.staffId, name: s.fullName })),
   ]
 
   return (
@@ -715,7 +737,11 @@ export function HRPage() {
         description="Register teachers and staff, manage employment profiles and qualifications, staff attendance, departments, permissions, and staff reports."
         breadcrumbs={[{ label: 'Home' }, { label: 'HR & Staff' }]}
         action={
-          tab === 'staff' ? <><Button variant="outline" onClick={() => openStaffDialog(undefined, 'Administrator')}><Plus size={16} />Register Staff</Button><Button onClick={() => openStaffDialog(undefined, 'Teacher')}><Plus size={16} />Register Teacher</Button></> :
+          tab === 'staff' ? <>
+            <Button variant="outline" onClick={() => openStaffDialog(undefined, 'Administrator')}><Plus size={16} />Register Administrator</Button>
+            <Button variant="outline" onClick={() => openStaffDialog(undefined, 'Teacher')}><Plus size={16} />Register Teacher</Button>
+            <Button onClick={() => openStaffDialog(undefined, 'Staff')}><Plus size={16} />Register Staff</Button>
+          </> :
           tab === 'qualifications' ? <Button onClick={() => { setEditingQual(null); setQualForm({ ...emptyQualification, staffId: teachers[0]?.id || '' }); setQualOpen(true) }}><Plus size={16} />Add Qualification</Button> :
           tab === 'departments' ? <Button onClick={() => { setEditingDept(null); setDeptForm(emptyDepartment); setDeptOpen(true) }}><Plus size={16} />Add Department</Button> :
           tab === 'attendance' ? <Button onClick={saveAttendance}>Save Attendance</Button> :
@@ -1211,7 +1237,7 @@ export function HRPage() {
         }
       }}>
         <DialogContent className="max-w-2xl">
-          <DialogHeader><div><DialogTitle>{editingStaff ? `Edit ${staffType}` : `Register ${staffType}`}</DialogTitle><DialogDescription>{staffType === 'Teacher' ? 'Teacher profile, qualifications, and employment information.' : 'Administrative staff profile, role, and employment information.'}</DialogDescription></div><DialogClose onClose={() => setStaffOpen(false)} /></DialogHeader>
+          <DialogHeader><div><DialogTitle>{editingStaff ? `Edit ${staffType}` : `Register ${staffType}`}</DialogTitle><DialogDescription>{staffType === 'Teacher' ? 'Teacher profile, qualifications, and employment information.' : staffType === 'Administrator' ? 'Administrative staff profile, role, and employment information.' : 'Support staff profile, role, and employment information.'}</DialogDescription></div><DialogClose onClose={() => setStaffOpen(false)} /></DialogHeader>
           <form onSubmit={submitStaff} className="space-y-4">
             {staffType === 'Teacher' ? (
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1227,16 +1253,31 @@ export function HRPage() {
                 <div><Label>Employment Date</Label><Input type="date" value={teacherForm.employmentDate} onChange={e => setTeacherForm({ ...teacherForm, employmentDate: e.target.value })} /></div>
                 <div><Label>Status</Label><Select value={teacherForm.status} onChange={e => setTeacherForm({ ...teacherForm, status: e.target.value })}><option>Active</option><option>On Leave</option><option>Inactive</option></Select></div>
               </div>
-            ) : (
+            ) : staffType === 'Administrator' ? (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2"><Label>Full Name *</Label><Input value={adminForm.fullName} onChange={e => setAdminForm({ ...adminForm, fullName: e.target.value })} required /></div>
                 <div><Label>Email *</Label><Input type="email" value={adminForm.email} onChange={e => setAdminForm({ ...adminForm, email: e.target.value })} required /></div>
                 <div><Label>Phone</Label><Input value={adminForm.phone} onChange={e => setAdminForm({ ...adminForm, phone: e.target.value })} /></div>
                 <div><Label>Position *</Label><Input value={adminForm.position} onChange={e => setAdminForm({ ...adminForm, position: e.target.value })} required /></div>
-                <div><Label>Staff Role</Label><Select value={adminForm.role} onChange={e => setAdminForm({ ...adminForm, role: e.target.value })}>{ADMIN_ROLES.map(r => <option key={r}>{r}</option>)}</Select></div>
+                <div><Label>Admin Role</Label><Select value={adminForm.role} onChange={e => setAdminForm({ ...adminForm, role: e.target.value })}>{ADMIN_ROLES.map(r => <option key={r}>{r}</option>)}</Select></div>
                 <div><Label>Department</Label><Select value={adminForm.departmentId} onChange={e => setAdminForm({ ...adminForm, departmentId: e.target.value })}><option value="">Not department-bound</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</Select></div>
                 <div><Label>Employment Date</Label><Input type="date" value={adminForm.employmentDate} onChange={e => setAdminForm({ ...adminForm, employmentDate: e.target.value })} /></div>
                 <div><Label>Status</Label><Select value={adminForm.status} onChange={e => setAdminForm({ ...adminForm, status: e.target.value })}><option>Active</option><option>On Leave</option><option>Inactive</option></Select></div>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2"><Label>Full Name *</Label><Input value={staffForm.fullName} onChange={e => setStaffForm({ ...staffForm, fullName: e.target.value })} required /></div>
+                <div><Label>Email *</Label><Input type="email" value={staffForm.email} onChange={e => setStaffForm({ ...staffForm, email: e.target.value })} required /></div>
+                <div><Label>Phone</Label><Input value={staffForm.phone} onChange={e => setStaffForm({ ...staffForm, phone: e.target.value })} /></div>
+                <div><Label>Gender</Label><Select value={staffForm.gender} onChange={e => setStaffForm({ ...staffForm, gender: e.target.value })}><option>Male</option><option>Female</option></Select></div>
+                <div><Label>Date of Birth</Label><Input type="date" value={staffForm.dateOfBirth} onChange={e => setStaffForm({ ...staffForm, dateOfBirth: e.target.value })} /></div>
+                <div className="sm:col-span-2"><Label>Address</Label><Input value={staffForm.address} onChange={e => setStaffForm({ ...staffForm, address: e.target.value })} /></div>
+                <div><Label>Staff Role *</Label><Select value={staffForm.role} onChange={e => setStaffForm({ ...staffForm, role: e.target.value })} required><option>Driver</option><option>Librarian</option><option>Lab Assistant</option><option>Security Guard</option><option>Cleaner</option><option>Support Staff</option><option>IT Support</option><option>Nurse</option><option>Accountant</option><option>Other</option></Select></div>
+                <div><Label>Department/Section</Label><Input value={staffForm.department} onChange={e => setStaffForm({ ...staffForm, department: e.target.value })} placeholder="e.g. Main Library" /></div>
+                {staffForm.role === 'Driver' && <div className="sm:col-span-2"><Label>License Number</Label><Input value={staffForm.licenseNumber} onChange={e => setStaffForm({ ...staffForm, licenseNumber: e.target.value })} /></div>}
+                <div><Label>Employment Date</Label><Input type="date" value={staffForm.employmentDate} onChange={e => setStaffForm({ ...staffForm, employmentDate: e.target.value })} /></div>
+                <div><Label>Status</Label><Select value={staffForm.status} onChange={e => setStaffForm({ ...staffForm, status: e.target.value })}><option>Active</option><option>On Leave</option><option>Inactive</option></Select></div>
+                <div className="sm:col-span-2"><Label>Special Notes</Label><Input value={staffForm.specialNotes} onChange={e => setStaffForm({ ...staffForm, specialNotes: e.target.value })} placeholder="Any special notes or certifications" /></div>
               </div>
             )}
             <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setStaffOpen(false)}>Cancel</Button><Button type="submit">{editingStaff ? 'Save Changes' : 'Register'}</Button></div>

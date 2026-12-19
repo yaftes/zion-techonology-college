@@ -8,14 +8,43 @@ export type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused'
 export type ExamType = 'Quiz' | 'Assignment' | 'Midterm' | 'Final' | 'Practical'
 export type AnnouncementCategory = 'General' | 'Academic' | 'Examination' | 'Financial' | 'Events'
 export type Audience = 'Everyone' | 'Students' | 'Teachers' | 'Administrators' | 'Specific Department'
+export type StaffRole = 'Driver' | 'Librarian' | 'Lab Assistant' | 'Security Guard' | 'Cleaner' | 'Support Staff' | 'IT Support' | 'Nurse' | 'Accountant' | 'Other'
+
+export type InstitutionType = 'high_school' | 'college' | 'university' | 'training_center'
+
+export interface InstitutionFeatures {
+  parentPortal: boolean
+  messaging: boolean
+  transport: boolean
+  hostel: boolean
+  research: boolean
+  library: boolean
+}
+
+export interface Tenant {
+  id: string
+  name: string
+  type: InstitutionType
+  features: InstitutionFeatures
+  logoText: string
+  address: string
+  email: string
+  phone: string
+  website: string
+  status: Status
+  createdAt: string
+  updatedAt: string
+}
 
 export type UserRole =
+  | 'Platform Admin'
   | 'Super Administrator'
   | 'Institution Administrator'
-  | 'Academic Administrator'
+  | 'Academic Dean'
   | 'Registrar'
   | 'Finance Administrator'
   | 'Department Head'
+  | 'Logistics Manager'
   | 'Librarian'
   | 'Teacher'
   | 'Student'
@@ -23,6 +52,7 @@ export type UserRole =
 
 export interface CurrentSession {
   userId: string
+  tenantId?: string
   role: UserRole
   name: string
   email: string
@@ -31,6 +61,7 @@ export interface CurrentSession {
 export interface BaseEntity { id: string; createdAt: string; updatedAt: string }
 
 export interface Student extends BaseEntity {
+  tenantId?: string;
   studentId: string; firstName: string; middleName: string; lastName: string; gender: Gender; password: string;
   dateOfBirth: string; nationality: string; photo?: string; email: string; phone: string; address: string;
   departmentId: string; programId: string; academicYear: string; semester: string; enrollmentDate: string; status: EnrollmentStatus;
@@ -39,14 +70,24 @@ export interface Student extends BaseEntity {
   previousSchool?: string; previousQualification?: string; previousCompletionYear?: string;
 }
 export interface Teacher extends BaseEntity {
+  tenantId?: string;
   teacherId: string; firstName: string; middleName: string; lastName: string; gender: Gender; password: string;
   dateOfBirth: string; email: string; phone: string; address: string;
   departmentId: string; specialization: string; qualification: string; employmentDate: string; status: EmploymentStatus; photo?: string;
 }
 export interface Administrator extends BaseEntity {
+  tenantId?: string;
   adminId: string; fullName: string; photo?: string; email: string; phone: string; position: string; password: string;
-  role: 'Super Administrator' | 'Institution Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head' | 'Librarian';
+  role: 'Platform Admin' | 'Super Administrator' | 'Institution Administrator' | 'Academic Dean' | 'Registrar' | 'Finance Administrator' | 'Department Head' | 'Logistics Manager' | 'Librarian';
   departmentId?: string; employmentDate: string; status: EmploymentStatus;
+}
+export interface Staff extends BaseEntity {
+  tenantId?: string;
+  staffId: string; fullName: string; photo?: string; email: string; phone: string; password: string;
+  gender: Gender; dateOfBirth: string; address: string;
+  role: StaffRole; department?: string; employmentDate: string; status: EmploymentStatus;
+  licenseNumber?: string; 
+  specialNotes?: string;
 }
 export interface Department extends BaseEntity {
   code: string; name: string; headTeacherId?: string; description: string; status: Status;
@@ -66,9 +107,49 @@ export interface AttendanceRecord extends BaseEntity {
 }
 export interface Examination extends BaseEntity {
   name: string; courseId: string; type: ExamType; date: string; maxMarks: number; academicYear: string; semester: string; status: 'Scheduled' | 'Completed' | 'Cancelled';
+  duration?: number; 
+  isOnline?: boolean;
+  instructions?: string;
+  questions?: ExamQuestion[]; 
 }
+
+export type QuestionType = 'Multiple Choice' | 'True/False' | 'Short Answer' | 'Essay'
+
+export interface Question extends BaseEntity {
+  courseId: string
+  type: QuestionType
+  question: string
+  points: number
+  options?: string[] 
+  correctAnswer?: string | number 
+  explanation?: string
+  createdBy: string 
+}
+
+export interface ExamQuestion {
+  id: string
+  type: QuestionType
+  question: string
+  points: number
+  options?: string[]
+  correctAnswer?: string | number
+  imageUrl?: string
+}
+
+export interface ExamSubmission extends BaseEntity {
+  examId: string
+  studentId: string
+  answers: { questionId: string; answer: string | number }[]
+  submittedAt: string
+  score?: number
+  gradedBy?: string
+  gradedAt?: string
+  feedback?: string
+}
+
 export interface Grade extends BaseEntity {
   examId: string; studentId: string; courseId: string; marks: number; remarks?: string;
+  submissionId?: string; // Link to exam submission if online
 }
 export interface TimetableEntry extends BaseEntity {
   courseId: string; teacherId: string; classroomId: string; departmentId: string; programId: string;
@@ -130,6 +211,7 @@ export interface AppNotification extends BaseEntity {
   title: string; message: string; type: 'info' | 'success' | 'warning'; read: boolean; link?: string; userId?: string;
 }
 export interface Settings {
+  tenantId?: string;
   collegeName: string; logoText: string; address: string; email: string; phone: string; website: string;
   academicYear: string; semester: string;
   gradingScale: { grade: string; min: number; max: number; points: number }[];
@@ -137,7 +219,7 @@ export interface Settings {
   finance?: { penaltyPerDay: number; currency: string };
   permissions?: Record<string, string[]>;
   appearance: { theme: 'light' | 'dark'; sidebarCollapsed: boolean };
-  currentRole: 'Super Administrator' | 'Academic Administrator' | 'Registrar' | 'Finance Administrator' | 'Department Head';
+  currentRole: 'Super Administrator' | 'Academic Dean' | 'Registrar' | 'Finance Administrator' | 'Department Head';
   libraryIncidentsSeen: number;
   currentSession: CurrentSession | null;
 }
@@ -390,7 +472,7 @@ export type StaffAttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Leave'
 
 export interface StaffQualification extends BaseEntity {
   staffId: string
-  staffType: 'Teacher' | 'Administrator'
+  staffType: 'Teacher' | 'Administrator' | 'Staff'
   degree: string
   field: string
   institution: string
@@ -400,12 +482,13 @@ export interface StaffQualification extends BaseEntity {
 export interface StaffAttendanceRecord extends BaseEntity {
   date: string
   staffId: string
-  staffType: 'Teacher' | 'Administrator'
+  staffType: 'Teacher' | 'Administrator' | 'Staff'
   status: StaffAttendanceStatus
   note?: string
 }
 
 export interface AppData {
+  tenants: Tenant[];
   admissions: AdmissionApplication[]; studentDocuments: StudentDocument[]; transfers: StudentTransfer[];
   staffQualifications: StaffQualification[]; staffAttendance: StaffAttendanceRecord[];
   parents: Parent[];
@@ -415,8 +498,10 @@ export interface AppData {
   materials: CourseMaterial[]; assignments: Assignment[]; submissions: AssignmentSubmission[];
   onlineClasses: OnlineClass[];
   discounts: Discount[]; invoices: Invoice[]; installmentPlans: InstallmentPlan[];
-  students: Student[]; teachers: Teacher[]; admins: Administrator[]; departments: Department[];
+  students: Student[]; teachers: Teacher[]; admins: Administrator[]; staff: Staff[]; departments: Department[];
   programs: Program[]; courses: Course[]; enrollments: Enrollment[]; attendance: AttendanceRecord[];
   examinations: Examination[]; grades: Grade[]; timetables: TimetableEntry[]; classrooms: Classroom[];
-  fees: FeeStructure[]; payments: Payment[]; announcements: Announcement[]; notifications: AppNotification[]; settings: Settings;
+  fees: FeeStructure[]; payments: Payment[]; announcements: Announcement[]; notifications: AppNotification[];
+  questions: Question[]; examSubmissions: ExamSubmission[];
+  settings: Settings;
 }

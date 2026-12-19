@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, FileCheck2, UserPlus, Users, ArrowLeftRight, FileText, Printer, FileSpreadsheet, Download, Trash2, XCircle, Pencil } from 'lucide-react'
+import { Plus, FileCheck2, UserPlus, Users, ArrowLeftRight, FileText, Printer, FileSpreadsheet, Download, Trash2, XCircle, Pencil, ClipboardCheck } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAppStore } from '@/stores/app.store'
 import { PageHeader } from '@/components/common/PageHeader'
@@ -22,9 +22,9 @@ const emptyDocument = { studentId: '', type: 'Transcript', name: '', submittedDa
 
 export function RegistrarPage() {
   const navigate = useNavigate()
-  const { students, departments, programs, courses, enrollments, admissions, studentDocuments, transfers, settings, parents, add, update, remove } = useAppStore()
+  const { students, departments, programs, courses, enrollments, admissions, studentDocuments, transfers, settings, parents, grades, examinations, add, update, remove } = useAppStore()
 
-  const [tab, setTab] = useState<'overview' | 'admissions' | 'classes' | 'transfers' | 'documents' | 'reports'>('overview')
+  const [tab, setTab] = useState<'overview' | 'admissions' | 'classes' | 'transfers' | 'documents' | 'generate' | 'reports'>('overview')
   const [appOpen, setAppOpen] = useState(false)
   const [appForm, setAppForm] = useState<any>(emptyApplication)
   const [classOpen, setClassOpen] = useState(false)
@@ -36,6 +36,8 @@ export function RegistrarPage() {
   const [docStudentId, setDocStudentId] = useState('')
   const [docForm, setDocForm] = useState<any>(emptyDocument)
   const [classListCourseId, setClassListCourseId] = useState('')
+  const [docGenStudent, setDocGenStudent] = useState<string>('')
+  const [docGenType, setDocGenType] = useState<'transcript' | 'enrollment' | 'admission' | 'id-card' | null>(null)
 
   const deptName = (id?: string) => departments.find(d => d.id === id)?.name || '—'
   const progName = (id?: string) => programs.find(p => p.id === id)?.name || '—'
@@ -189,6 +191,58 @@ if ((app as any).guardianEmail) {
     setDocOpen(false)
   }
 
+  const generateTranscript = (studentId: string) => {
+    const student = students.find(s => s.id === studentId)
+    if (!student) { toast.error('Student not found.'); return }
+    const program = programs.find(p => p.id === student.programId)
+    const department = departments.find(d => d.id === student.departmentId)
+    const studentGrades = grades.filter(g => g.studentId === studentId)
+    const gradeRows = studentGrades.map(g => {
+      const exam = examinations.find(e => e.id === g.examId)
+      const course = courses.find(c => c.id === g.courseId)
+      const percentage = exam ? Math.round((g.marks / exam.maxMarks) * 100) : 0
+      const gradeEntry = settings.gradingScale.find(gs => percentage >= gs.min && percentage <= gs.max)
+      return { course: course?.code || '—', name: course?.name || '—', credits: course?.creditHours || 0, marks: g.marks, max: exam?.maxMarks || 0, percentage, grade: gradeEntry?.grade || 'F', points: gradeEntry?.points || 0 }
+    })
+    const totalCredits = gradeRows.reduce((sum, r) => sum + r.credits, 0)
+    const totalPoints = gradeRows.reduce((sum, r) => sum + (r.credits * r.points), 0)
+    const gpa = totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : '0.00'
+
+    const win = window.open('', '_blank', 'width=900,height=1000')
+    if (!win) { toast.error('Popup blocked. Please allow popups.'); return }
+    win.document.write(`<!DOCTYPE html><html><head><title>Academic Transcript - ${student.firstName} ${student.lastName}</title><style>body{font-family:Arial,sans-serif;padding:40px;max-width:850px;margin:0 auto}h1{text-align:center;color:#1d4ed8;margin-bottom:5px}.title{text-align:center;font-size:24px;font-weight:bold;margin:30px 0}.info{display:grid;grid-template-columns:150px 1fr;gap:8px;margin:20px 0;font-size:14px}.label{font-weight:600;color:#374151}table{width:100%;border-collapse:collapse;margin:20px 0}th,td{border:1px solid #d1d5db;padding:8px;text-align:left;font-size:13px}th{background:#f3f4f6;font-weight:600}.footer{margin-top:40px;padding-top:20px;border-top:2px solid #d1d5db;font-size:11px;color:#6b7280;text-align:center}@media print{button{display:none}}</style></head><body><h1>${settings.collegeName}</h1><p style="text-align:center;color:#6b7280;font-size:12px">${settings.address} | ${settings.email} | ${settings.phone}</p><div class="title">Official Academic Transcript</div><div class="info"><span class="label">Student ID:</span><span>${student.studentId}</span><span class="label">Name:</span><span>${student.firstName} ${student.middleName} ${student.lastName}</span><span class="label">Program:</span><span>${program?.name || '—'}</span><span class="label">Department:</span><span>${department?.name || '—'}</span><span class="label">Academic Year:</span><span>${student.academicYear}</span><span class="label">Semester:</span><span>${student.semester}</span><span class="label">Enrollment Date:</span><span>${student.enrollmentDate}</span><span class="label">Issue Date:</span><span>${new Date().toLocaleDateString()}</span></div><table><thead><tr><th>Course Code</th><th>Course Name</th><th>Credits</th><th>Marks</th><th>Grade</th><th>Points</th></tr></thead><tbody>${gradeRows.map(r => `<tr><td>${r.course}</td><td>${r.name}</td><td>${r.credits}</td><td>${r.marks}/${r.max} (${r.percentage}%)</td><td>${r.grade}</td><td>${r.points.toFixed(2)}</td></tr>`).join('')}${gradeRows.length === 0 ? '<tr><td colspan="6" style="text-align:center;color:#6b7280">No grades recorded yet.</td></tr>' : ''}</tbody><tfoot><tr style="font-weight:600;background:#f9fafb"><td colspan="2">Total</td><td>${totalCredits}</td><td colspan="2">GPA</td><td>${gpa}</td></tr></tfoot></table><div class="footer"><p>This is an official transcript issued by ${settings.collegeName}. Any alteration or forgery is punishable by law.</p><p>Generated on ${new Date().toLocaleString()}</p></div><div style="text-align:center;margin-top:30px"><button onclick="window.print()" style="background:#1d4ed8;color:white;border:none;padding:12px 24px;font-size:14px;cursor:pointer;border-radius:6px">Print Transcript</button><button onclick="window.close()" style="background:#6b7280;color:white;border:none;padding:12px 24px;font-size:14px;cursor:pointer;border-radius:6px;margin-left:10px">Close</button></div></body></html>`)
+    win.document.close()
+    toast.success('Transcript generated successfully!')
+  }
+
+  const generateEnrollmentCertificate = (studentId: string) => {
+    const student = students.find(s => s.id === studentId)
+    if (!student) { toast.error('Student not found.'); return }
+    const program = programs.find(p => p.id === student.programId)
+    const department = departments.find(d => d.id === student.departmentId)
+    const studentEnrollments = enrollments.filter(e => e.studentId === studentId && e.status === 'Active')
+    const enrolledCourses = courses.filter(c => studentEnrollments.some(e => e.courseId === c.id))
+
+    const win = window.open('', '_blank', 'width=900,height=1000')
+    if (!win) { toast.error('Popup blocked. Please allow popups.'); return }
+    win.document.write(`<!DOCTYPE html><html><head><title>Enrollment Certificate - ${student.firstName} ${student.lastName}</title><style>body{font-family:Arial,sans-serif;padding:60px;max-width:800px;margin:0 auto;line-height:1.8}h1{text-align:center;color:#1d4ed8;margin-bottom:5px;font-size:28px}.subtitle{text-align:center;color:#6b7280;font-size:13px;margin-bottom:40px}.title{text-align:center;font-size:22px;font-weight:bold;margin:40px 0 30px;text-transform:uppercase;letter-spacing:1px;color:#1f2937}.content{font-size:15px;text-align:justify;color:#374151}.highlight{font-weight:600;color:#1d4ed8}.info{background:#f9fafb;border:1px solid #e5e7eb;border-radius:8px;padding:20px;margin:25px 0;font-size:14px}.info-grid{display:grid;grid-template-columns:180px 1fr;gap:12px}.info-label{font-weight:600;color:#4b5563}ul{margin:15px 0;padding-left:25px}li{margin:8px 0}.signature{margin-top:60px;display:flex;justify-content:space-between}.sig-block{text-align:center;width:200px}.sig-line{border-top:2px solid #1f2937;padding-top:8px;margin-top:50px;font-size:13px;font-weight:600}@media print{button{display:none}}</style></head><body><h1>${settings.collegeName}</h1><div class="subtitle">${settings.address}<br/>${settings.email} | ${settings.phone}</div><div class="title">Certificate of Enrollment</div><div class="content"><p>This is to certify that <span class="highlight">${student.firstName} ${student.middleName} ${student.lastName}</span>, bearing Student ID <span class="highlight">${student.studentId}</span>, is currently enrolled as a regular student at ${settings.collegeName}.</p></div><div class="info"><div class="info-grid"><span class="info-label">Program:</span><span>${program?.name || '—'}</span><span class="info-label">Department:</span><span>${department?.name || '—'}</span><span class="info-label">Academic Year:</span><span>${student.academicYear}</span><span class="info-label">Semester:</span><span>${student.semester}</span><span class="info-label">Status:</span><span>${student.status}</span></div></div><div class="content"><p><strong>Courses Enrolled:</strong></p><ul>${enrolledCourses.length > 0 ? enrolledCourses.map(c => `<li><strong>${c.code}</strong> - ${c.name} (${c.creditHours} credits)</li>`).join('') : '<li>No active course enrollments on record.</li>'}</ul><p>The student's enrollment commenced on <span class="highlight">${new Date(student.enrollmentDate).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</span> and is in good academic standing as of the date of this certificate.</p><p>This certificate is issued upon the student's request for official purposes and is valid as of the date mentioned above.</p></div><div class="signature"><div class="sig-block"><div class="sig-line">Registrar's Office</div></div><div class="sig-block"><div class="sig-line">Official Seal</div></div></div><div style="text-align:center;margin-top:60px;padding-top:20px;border-top:1px solid #ddd;font-size:11px;color:#666"><p>This is a computer-generated certificate issued by the Registrar's Office.</p><p>For verification, please contact: ${settings.email} | ${settings.phone}</p></div><div style="text-align:center;margin-top:30px"><button onclick="window.print()" style="background:#1d4ed8;color:white;border:none;padding:12px 24px;font-size:14px;cursor:pointer;border-radius:6px">Print Certificate</button><button onclick="window.close()" style="background:#6b7280;color:white;border:none;padding:12px 24px;font-size:14px;cursor:pointer;border-radius:6px;margin-left:10px">Close</button></div></body></html>`)
+    win.document.close()
+    toast.success('Enrollment certificate generated!')
+  }
+
+  const generateIDCard = (studentId: string) => {
+    const student = students.find(s => s.id === studentId)
+    if (!student) { toast.error('Student not found.'); return }
+    const program = programs.find(p => p.id === student.programId)
+    const deptName = departments.find(d => d.id === student.departmentId)?.name || '—'
+
+    const win = window.open('', '_blank', 'width=400,height=300')
+    if (!win) { toast.error('Popup blocked. Please allow popups.'); return }
+    win.document.write(`<!DOCTYPE html><html><head><title>Student ID Card - ${student.studentId}</title><style>body{font-family:'Arial',sans-serif;padding:40px;background:#f3f4f6;display:flex;justify-content:center;align-items:center;min-height:100vh}.id-card{width:350px;height:220px;background:linear-gradient(135deg,#1d4ed8 0%,#3b82f6 100%);border-radius:15px;padding:20px;color:white;position:relative;box-shadow:0 10px 30px rgba(0,0,0,0.3)}.id-header{text-align:center;border-bottom:2px solid rgba(255,255,255,0.3);padding-bottom:10px;margin-bottom:15px}.college-name{font-size:16px;font-weight:bold;text-transform:uppercase}.student-name{font-size:20px;font-weight:bold;margin:10px 0}.info-row{display:flex;justify-space-between;font-size:13px;margin:6px 0;opacity:0.95}.info-label{font-weight:600}.id-number{position:absolute;bottom:15px;right:20px;font-size:14px;font-weight:bold;background:rgba(255,255,255,0.2);padding:5px 12px;border-radius:20px}@media print{body{background:white;padding:0}.id-card{box-shadow:none;margin:20px}button{display:none}}</style></head><body><div class="id-card"><div class="id-header"><div class="college-name">${settings.collegeName}</div><div style="font-size:11px;opacity:0.8">Student Identification Card</div></div><div class="student-name">${student.firstName} ${student.lastName}</div><div class="info-row"><span class="info-label">Program:</span><span>${program?.name || '—'}</span></div><div class="info-row"><span class="info-label">Department:</span><span>${deptName}</span></div><div class="info-row"><span class="info-label">Year:</span><span>${student.academicYear}</span></div><div class="info-row"><span class="info-label">Valid Until:</span><span>${new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toLocaleDateString()}</span></div><div class="id-number">${student.studentId}</div></div><div style="text-align:center;margin-top:30px"><button onclick="window.print()" style="background:#1d4ed8;color:white;border:none;padding:12px 24px;font-size:14px;cursor:pointer;border-radius:6px">Print ID Card</button><button onclick="window.close()" style="background:#6b7280;color:white;border:none;padding:12px 24px;font-size:14px;cursor:pointer;border-radius:6px;margin-left:10px">Close</button></div></body></html>`)
+    win.document.close()
+    toast.success('ID card generated!')
+  }
+
   const applicationRows = admissions.map(a => ({
     Application_ID: a.applicationId, Applicant: `${a.firstName} ${a.middleName} ${a.lastName}`.replace('  ', ' '), Gender: a.gender,
     Program: progName(a.programId), Department: deptName(a.departmentId), Applied_Date: a.appliedDate, Status: a.status, Note: a.note || '',
@@ -277,8 +331,8 @@ if ((app as any).guardianEmail) {
     </tr>
   ))
 
-  const tabs = ['overview', 'admissions', 'classes', 'transfers', 'documents', 'reports'] as const
-  const tabLabels: Record<string, string> = { overview: 'Overview', admissions: 'Admission Applications', classes: 'Class Assignment', transfers: 'Transfers', documents: 'Student Documents', reports: 'Registrar Reports' }
+  const tabs = ['overview', 'admissions', 'classes', 'transfers', 'documents', 'generate', 'reports'] as const
+  const tabLabels: Record<string, string> = { overview: 'Overview', admissions: 'Admission Applications', classes: 'Class Assignment', transfers: 'Transfers', documents: 'Student Documents', generate: 'Generate Documents', reports: 'Registrar Reports' }
 
   const scopedDocuments = studentDocuments.filter(d => !docStudentId || d.studentId === docStudentId)
   const scopedEnrollments = enrollments
@@ -353,6 +407,43 @@ if ((app as any).guardianEmail) {
         <div className="space-y-4">
           <div className="w-72"><Label>Filter by student</Label><Select value={docStudentId} onChange={e => setDocStudentId(e.target.value)}><option value="">All students</option>{students.map(s => <option key={s.id} value={s.id}>{s.firstName} {s.lastName} ({s.studentId})</option>)}</Select></div>
           <DataTable data={scopedDocuments} columns={documentColumns} searchPlaceholder="Search documents..." searchKeys={['name', 'type', 'status']} />
+        </div>
+      )}
+
+      {tab === 'generate' && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Generate Official Documents</CardTitle>
+              <CardDescription>Create transcripts, enrollment certificates, and ID cards for students.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-4 md:grid-cols-3">
+              <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+                <FileText size={24} className="text-blue-600" />
+                <div>
+                  <p className="font-medium text-sm">Student Transcripts</p>
+                  <p className="text-xs text-muted-foreground mt-1">Generate official academic transcripts with grades and credits.</p>
+                </div>
+                <Button size="sm" onClick={() => setDocGenType('transcript')}>Generate</Button>
+              </div>
+              <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+                <FileCheck2 size={24} className="text-green-600" />
+                <div>
+                  <p className="font-medium text-sm">Enrollment Certificates</p>
+                  <p className="text-xs text-muted-foreground mt-1">Proof of enrollment for currently registered students.</p>
+                </div>
+                <Button size="sm" onClick={() => setDocGenType('enrollment')}>Generate</Button>
+              </div>
+              <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+                <ClipboardCheck size={24} className="text-violet-600" />
+                <div>
+                  <p className="font-medium text-sm">Student ID Cards</p>
+                  <p className="text-xs text-muted-foreground mt-1">Print identification cards for students.</p>
+                </div>
+                <Button size="sm" onClick={() => setDocGenType('id-card')}>Generate</Button>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       )}
 
@@ -479,6 +570,52 @@ if ((app as any).guardianEmail) {
             </div>
             <div className="flex justify-end gap-2 border-t pt-4"><Button type="button" variant="outline" onClick={() => setDocOpen(false)}>Cancel</Button><Button type="submit">Add Document</Button></div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!docGenType} onOpenChange={(v) => !v && setDocGenType(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {docGenType === 'transcript' && 'Generate Student Transcript'}
+              {docGenType === 'enrollment' && 'Generate Enrollment Certificate'}
+              {docGenType === 'id-card' && 'Generate Student ID Card'}
+            </DialogTitle>
+            <DialogDescription>Select a student to generate the document.</DialogDescription>
+            <DialogClose onClose={() => setDocGenType(null)} />
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Student *</Label>
+              <Select value={docGenStudent} onChange={e => setDocGenStudent(e.target.value)} required>
+                <option value="">Select student</option>
+                {students.map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.firstName} {s.lastName} ({s.studentId})
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className="flex justify-end gap-2 border-t pt-4">
+              <Button type="button" variant="outline" onClick={() => setDocGenType(null)}>Cancel</Button>
+              <Button onClick={() => {
+                if (!docGenStudent) { toast.error('Please select a student.'); return }
+                try {
+                  if (docGenType === 'transcript') {
+                    generateTranscript(docGenStudent)
+                  } else if (docGenType === 'enrollment') {
+                    generateEnrollmentCertificate(docGenStudent)
+                  } else if (docGenType === 'id-card') {
+                    generateIDCard(docGenStudent)
+                  }
+                  setDocGenType(null)
+                  setDocGenStudent('')
+                } catch (e: any) {
+                  toast.error(e?.message || 'Failed to generate document.')
+                }
+              }}>Generate Document</Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

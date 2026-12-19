@@ -52,7 +52,13 @@ export function LoginPage() {
       }
       login(session)
       toast.success(`Welcome back, ${admin.fullName.split(' ')[1] || admin.fullName}!`)
-      navigate('/')
+      
+      if (admin.role === 'Platform Admin') {
+        navigate('/platform')
+      } else {
+        navigate('/')
+      }
+      
       setLoading(false)
       return
     }
@@ -158,26 +164,28 @@ const parent = parents.find(p => p.email.toLowerCase() === trimEmail && p.passwo
             </Button>
           </form>
 
-          {admins.length === 0 && (
-            <div className="mt-4">
-              <Button 
-                type="button"
-                variant="outline" 
-                className="w-full border-orange-500 text-orange-600 hover:bg-orange-50"
-                onClick={handleResetDemo}
-              >
-                ⚠️ Reset Demo Data (No users found)
-              </Button>
-            </div>
-          )}
+          <div className="mt-4">
+            <Button 
+              type="button"
+              variant="outline" 
+              className="w-full border-amber-500 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950"
+              onClick={handleResetDemo}
+            >
+              🔄 Reset to Fresh Demo Data
+            </Button>
+          </div>
 
           <div className="mt-6 rounded-lg bg-muted/40 p-4 text-xs text-muted-foreground space-y-2">
             <p className="font-medium text-foreground">Demo Credentials</p>
             <div className="space-y-1">
+              <p><span className="font-medium text-blue-600">Platform Admin:</span> platform@admin.com / platform123</p>
               <p><span className="font-medium">Super Admin:</span> girma.wolde@ziontech.edu.et / admin123</p>
+              <p><span className="font-medium">Academic Dean:</span> almaz.bekele@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Finance Admin:</span> tigist.hailu@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Registrar:</span> mulugeta.assefa@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Institution / HR Admin:</span> aster.tesfaye@ziontech.edu.et / admin123</p>
+              <p><span className="font-medium">Department Head:</span> kirubel.tadesse@ziontech.edu.et / admin123</p>
+              <p><span className="font-medium">Logistics Manager:</span> dawit.negash@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Librarian:</span> yohannes.kebede@ziontech.edu.et / admin123</p>
               <p><span className="font-medium">Parent:</span> ayalew.bekele@parent.ziontech.edu.et / parent123</p>
               <p><span className="font-medium">Teacher:</span> solomon.haile@ziontech.edu.et / teacher123</p>
