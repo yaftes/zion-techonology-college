@@ -546,10 +546,37 @@ const attendance: AttendanceRecord[] = []
     { id:id('brw',6), borrowId:'ZTC-BRW-1006', bookId:id('bk',7), studentId:id('stu',6), borrowDate:'2026-09-15', dueDate:'2026-09-29', returnDate:'2026-10-10', status:'Lost', fine:1000, createdAt:now, updatedAt:now },
   ]
   const notifications: AppNotification[] = [
-    { id:id('ntf',1), title:'New student registered', message:'Liya Tadesse Wolde has been registered in BSc Computer Science.', type:'info', read:false, link:'/students', createdAt:'2026-10-31T09:00:00.000Z', updatedAt:'2026-10-31T09:00:00.000Z' },
-    { id:id('ntf',2), title:'Payment received', message:'Payment ZTC-PAY-2026-1020 was recorded successfully.', type:'success', read:false, link:'/finance', createdAt:'2026-10-31T08:30:00.000Z', updatedAt:'2026-10-31T08:30:00.000Z' },
-    { id:id('ntf',3), title:'Low attendance alert', message:'CS201 attendance dropped below 80% this week.', type:'warning', read:false, link:'/attendance', createdAt:'2026-10-30T16:00:00.000Z', updatedAt:'2026-10-30T16:00:00.000Z' },
-    { id:id('ntf',4), title:'Exam scheduled', message:'EE101 Final exam has been scheduled for Jan 20, 2027.', type:'info', read:true, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
+    // Registrar notifications - about student registration
+    { id:id('ntf',1), userId:id('adm',5), title:'New student registered', message:'Liya Tadesse Wolde has been registered in BSc Computer Science.', type:'info', read:false, link:'/students', createdAt:'2026-10-31T09:00:00.000Z', updatedAt:'2026-10-31T09:00:00.000Z' },
+    
+    // Finance Admin notifications - about payments
+    { id:id('ntf',2), userId:id('adm',3), title:'Payment received', message:'Payment ZTC-PAY-2026-1020 was recorded successfully.', type:'success', read:false, link:'/finance', createdAt:'2026-10-31T08:30:00.000Z', updatedAt:'2026-10-31T08:30:00.000Z' },
+    
+    // Teacher notifications - about their classes
+    { id:id('ntf',3), userId:id('tch',1), title:'Low attendance alert', message:'CS201 attendance dropped below 80% this week.', type:'warning', read:false, link:'/attendance', createdAt:'2026-10-30T16:00:00.000Z', updatedAt:'2026-10-30T16:00:00.000Z' },
+    { id:id('ntf',4), userId:id('tch',1), title:'Assignment submitted', message:'Abel Ayalew submitted Programming Assignment 1.', type:'info', read:false, link:'/assignments', createdAt:'2026-10-30T14:30:00.000Z', updatedAt:'2026-10-30T14:30:00.000Z' },
+    
+    // Student notifications - about exams, grades, fees
+    { id:id('ntf',5), userId:id('stu',1), title:'Exam scheduled', message:'Introduction to Programming - Online Quiz is scheduled for Dec 10, 2026.', type:'info', read:false, link:'/exams', createdAt:'2026-10-29T11:00:00.000Z', updatedAt:'2026-10-29T11:00:00.000Z' },
+    { id:id('ntf',6), userId:id('stu',1), title:'Payment reminder', message:'Your tuition fee payment of 15,000 ETB is due on Dec 20, 2026.', type:'warning', read:false, link:'/finance', createdAt:'2026-10-28T09:00:00.000Z', updatedAt:'2026-10-28T09:00:00.000Z' },
+    
+    // Parent notifications - about their child
+    { id:id('ntf',7), userId:id('par',1), title:'Low attendance alert', message:'Your child Liya Tadesse attendance in CS201 dropped below 80% this week.', type:'warning', read:false, link:'/parent', createdAt:'2026-10-27T16:00:00.000Z', updatedAt:'2026-10-27T16:00:00.000Z' },
+    
+    // Academic Dean notifications - about academic matters
+    { id:id('ntf',8), userId:id('adm',2), title:'Department report ready', message:'Computer Science department quarterly report is ready for review.', type:'info', read:false, link:'/departments', createdAt:'2026-10-26T10:00:00.000Z', updatedAt:'2026-10-26T10:00:00.000Z' },
+    
+    // Department Head notifications - about their department
+    { id:id('ntf',9), userId:id('adm',7), title:'Course enrollment update', message:'CS101 enrollment reached 90% capacity.', type:'info', read:false, link:'/courses', createdAt:'2026-10-25T13:00:00.000Z', updatedAt:'2026-10-25T13:00:00.000Z' },
+    
+    // Logistics Manager notifications - about resources
+    { id:id('ntf',10), userId:id('adm',8), title:'Classroom maintenance', message:'Lab-301 scheduled for maintenance on Dec 15, 2026.', type:'warning', read:false, link:'/classrooms', createdAt:'2026-10-24T08:00:00.000Z', updatedAt:'2026-10-24T08:00:00.000Z' },
+    
+    // Librarian notifications - about library
+    { id:id('ntf',11), userId:id('adm',9), title:'Book overdue', message:'Student Abel Ayalew has 2 overdue books.', type:'warning', read:false, link:'/library', createdAt:'2026-10-23T15:00:00.000Z', updatedAt:'2026-10-23T15:00:00.000Z' },
+    
+    // Super Admin notifications - critical system alerts
+    { id:id('ntf',12), userId:id('adm',1), title:'System backup completed', message:'Daily backup completed successfully at 2:00 AM.', type:'success', read:true, link:'/settings', createdAt:'2026-10-22T02:00:00.000Z', updatedAt:'2026-10-22T02:00:00.000Z' },
   ]
 
   return { tenants, students, teachers, admins, staff: [], departments, programs, courses, enrollments, attendance, examinations, grades, timetables, classrooms, fees, payments, announcements, notifications, books, borrowRecords, admissions, studentDocuments, transfers, staffQualifications, staffAttendance, parents, messages: [], messageThreads: [], vehicles: [], drivers: [], transportRoutes: [], transportSchedules: [], transportAssignments: [], materials: [], assignments: [], submissions: [], onlineClasses: [], discounts, invoices, installmentPlans: [], questions: [], examSubmissions: [], settings }

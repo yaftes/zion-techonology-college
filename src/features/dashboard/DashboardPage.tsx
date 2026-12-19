@@ -76,7 +76,7 @@ export function DashboardPage() {
       const c = courses.find(x => x.id === a.courseId)
       return { date: a.date.slice(5), course: c?.code || '—', status: a.status }
     })
-    const unreadNotifications = notifications.filter(n => !n.read && (!n.userId || n.userId === session.userId)).slice(0, 5)
+    const unreadNotifications = notifications.filter(n => !n.read && n.userId === session.userId).slice(0, 5)
     return { myEnrollments, myCourses, myAttendance, attRate, attPresent, attTotal, myPayments, totalPaid, totalFees, outstanding, myGrades, myUpcomingExams, myTodayClasses, myResults, attendanceByDate, unreadNotifications }
   }, [isStudent, session, enrollments, courses, attendance, payments, grades, examinations, timetables, notifications, students, fees, discounts, invoices])
 

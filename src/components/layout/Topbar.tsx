@@ -57,10 +57,8 @@ export function Topbar({ onMenu }: { onMenu?: () => void }) {
   // Filter notifications by user role and userId
   const userNotifications = useMemo(() => {
     return notifications.filter(n => {
-      // If notification has userId, only show to that user
-      if (n.userId && n.userId !== session?.userId) return false
-      // Otherwise show to everyone
-      return true
+      // Only show notifications that are assigned to this specific user
+      return n.userId === session?.userId
     })
   }, [notifications, session?.userId])
 

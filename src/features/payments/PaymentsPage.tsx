@@ -22,30 +22,32 @@ export default function PaymentsPage() {
   const isParent = currentSession?.role === 'Parent'
   const isStudent = currentSession?.role === 'Student'
 
+  // Get parent data if logged in as parent
+  const parents = useAppStore(s => s.parents)
+  const currentParent = useMemo(() => {
+    if (!isParent || !currentSession) return null
+    return parents.find(p => p.id === currentSession.userId)
+  }, [isParent, currentSession, parents])
+
   const studentIds = useMemo(() => {
     if (isStudent) {
       return [currentSession?.userId]
     }
-    if (isParent) {
-      const children = students.filter((s: Student) => 
-        s.guardianEmail === currentSession?.email || 
-        s.email.includes(currentSession?.email.split('@')[0])
-      )
+    if (isParent && currentParent) {
+      // Use the parent's studentIds array
       if (selectedChild) {
         return [selectedChild]
       }
-      return children.map((c: Student) => c.id)
+      return currentParent.studentIds
     }
     return []
-  }, [isStudent, isParent, currentSession, students, selectedChild])
+  }, [isStudent, isParent, currentSession, currentParent, selectedChild])
 
   const children = useMemo(() => {
-    if (!isParent) return []
-    return students.filter((s: Student) => 
-      s.guardianEmail === currentSession?.email || 
-      s.email.includes(currentSession?.email.split('@')[0])
-    )
-  }, [isParent, students, currentSession])
+    if (!isParent || !currentParent) return []
+    // Get students based on parent's studentIds
+    return students.filter((s: Student) => currentParent.studentIds.includes(s.id))
+  }, [isParent, currentParent, students])
 
   // Filter invoices for the student(s)
   const filteredInvoices = useMemo(() => {
@@ -118,7 +120,6 @@ export default function PaymentsPage() {
   const handlePayment = async (invoice: Invoice) => {
     const amount = invoice.netAmount - invoice.paidAmount
     
-    // Simple redirect to Chapa payment page
     const chapaUrl = `https://dashboard.chapa.co/`
     window.open(chapaUrl, '_blank')
     
